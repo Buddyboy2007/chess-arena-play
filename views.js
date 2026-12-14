@@ -1,6 +1,6 @@
-import {boardPalettes} from './board-theme.js';
+import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {Chess, simpleAttributes, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js';
+import {Chess, simpleAttributes, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js?v=forest-3';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
