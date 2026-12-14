@@ -200,3 +200,10 @@ dialog{width:min(620px,calc(100% - 28px));max-height:calc(100dvh - 38px);overflo
   .home-actions { margin-top:17px; }
   .home-preview { justify-self:center; }
 }
+
+.style-stat { display:grid; gap:5px; }
+.style-stat .range-label { color:var(--muted); font-size:13px; font-weight:620; }
+.style-stat meter { width:100%; height:8px; appearance:none; border:0; background:var(--line); border-radius:999px; overflow:hidden; }
+.style-stat meter::-webkit-meter-bar { background:var(--line); border:0; border-radius:999px; }
+.style-stat meter::-webkit-meter-optimum-value { background:var(--accent); border-radius:999px; }
+.style-stat meter::-moz-meter-bar { background:var(--accent); border-radius:999px; }

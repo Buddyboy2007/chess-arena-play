@@ -1,6 +1,7 @@
+import {styleMeters} from './playstyles.js?v=styles-1';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {Chess, simpleAttributes, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js?v=forest-3';
+import {Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js?v=forest-3';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
@@ -275,7 +276,9 @@ export function profilePage(state,player) {
 }
 export function creatorForm(player = null) {
   const fields = player || {name:'',nickname:'',country:'XX',start:1200,style:'Balanced',bio:'',color:'#754bec',attrs:{}};
-  const sliders = Object.entries(simpleAttributes).map(([id,title])=>'<label><span class="range-label">'+title+'<output data-range="'+id+'">'+(fields.attrs?.[id] ?? 55)+'</output></span><input type="range" min="0" max="100" name="'+id+'" value="'+(fields.attrs?.[id] ?? 55)+'"></label>').join('');
+  const meters=styleMeters(fields.style).map(({key,label,value})=>
+    '<div class="style-stat"><div class="range-label"><span>'+esc(label)+'</span><output aria-hidden="true">'+value+'</output></div>'+
+    '<meter min="0" max="100" value="'+value+'" data-style-meter="'+key+'" aria-label="'+esc(label)+'">'+value+'%</meter></div>').join('');
   return '<form data-form="player" data-id="'+esc(player?.id || '')+'">'+
     '<div class="form-row"><label>Player name<input name="name" required maxlength="40" value="'+esc(fields.name)+'" autocomplete="off"></label><label>Nickname <span class="small muted">Optional</span><input name="nickname" maxlength="30" value="'+esc(fields.nickname || '')+'"></label></div>'+
     '<div class="form-row"><label>Country<select name="country">'+countryOptions(fields.country)+'</select></label>'+
@@ -284,7 +287,7 @@ export function creatorForm(player = null) {
     '<label>Your profile image <span class="small muted">Optional</span><input name="image" type="file" accept="image/png,image/jpeg,image/webp">'+(player?.image?'<span class="check-row"><input type="checkbox" name="removeImage"> Remove current image</span>':Number.isInteger(player?.portrait)?'<span class="check-row"><input type="checkbox" name="removeImage"> Remove roster image</span>':'')+'</label></div>'+
     '<label>Biography<textarea name="bio" maxlength="450">'+esc(fields.bio || '')+'</textarea></label>'+
     (player?.type==='human'?'':'<label>Playstyle<select name="style">'+styles.map(style=>option(style,style,fields.style)).join('')+'</select></label>'+
-      '<h3>Bot behavior</h3><div class="slider-grid">'+sliders+'</div>')+
+      '<h3>Bot behavior</h3><div class="slider-grid">'+meters+'</div>')+
     (!player?'<label class="check-row"><input type="checkbox" name="publish" checked> Publish to the community roster</label>':'')+
     '<p class="form-error" role="alert"></p><div class="form-actions"><button type="submit" class="button primary">'+(player?'Save profile':'Create player')+'</button></div></form>';
 }

@@ -1,12 +1,13 @@
-import { Chess, DEFAULT_POSITION, colors, defaultAttributes, simpleAttributes, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
+import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
   terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite } from './core.js?v=forest-3';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js?v=home-1';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js?v=styles-1';
 import { newGame } from './core.js?v=forest-3';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js';
 import {createWatchRoom} from './watch.js';
+import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-1';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js';
 
 const root = document.querySelector('#shell');
@@ -771,13 +772,20 @@ document.addEventListener('input',event=>{
   if (target.matches('input[data-filter]')) {ui[target.dataset.filter]=target.value;render();return;}
   const form=target.closest('form[data-form=player]');
   if (!form) return;
-  if (target.type==='range') form.querySelector('[data-range="'+target.name+'"]').value=target.value;
-  if (!['file','range'].includes(target.type)) updatePreview(form);
+  if (target.type!=='file') updatePreview(form);
 });
 document.addEventListener('change',async event=>{
   const target=event.target;
   if (target.matches('select[data-filter]')) {ui[target.dataset.filter]=target.value;render();}
   if (target.matches('select[data-setting]')) {state[target.dataset.setting]=target.dataset.setting==='speed'?Number(target.value):target.value;save();render();}
+  if (target.matches('select[name=style]') && target.form?.dataset.form==='player') {
+    for (const {key,value} of styleMeters(target.value)) {
+      const meter=target.form.querySelector('[data-style-meter="'+key+'"]');
+      meter.value=value;
+      meter.textContent=value+'%';
+      meter.parentElement.querySelector('output').textContent=value;
+    }
+  }
   if (target.type==='file' && target.name==='image') {
     const form=target.closest('form');
     try {form.previewImage=await resizeImage(target.files[0]);updatePreview(form);formError(form,'');}
@@ -822,9 +830,9 @@ const formActions = {
     const upload=data.get('image');
     const image=upload?.size ? await resizeImage(upload) : data.has('removeImage')?'':existing?.image||'';
     const type=existing?.type||'bot';
-    const attrs=type==='bot'?{...defaultAttributes,...existing?.attrs}:null;
-    if (attrs) for (const key of Object.keys(simpleAttributes)) attrs[key]=Number(data.get(key));
-    const style=type==='bot'?data.get('style'):'Human';
+    const requestedStyle=data.get('style');
+    const style=type==='bot'?(styles.includes(requestedStyle)?requestedStyle:'Balanced'):'Human';
+    const attrs=type==='bot'?attributesForStyle(style):null;
     const changed=existing && (existing.style!==style||JSON.stringify(existing.attrs)!==JSON.stringify(attrs));
     const id=existing?.id||uid();
     const player={id,name,public:existing?.public||false,publishKey:existing?.publishKey,country:data.get('country'),color:data.get('color'),fixed:existing?.fixed||false,portrait:data.has('removeImage')?undefined:existing?.portrait,bio:data.get('bio').trim(),nickname:data.get('nickname').trim(),
