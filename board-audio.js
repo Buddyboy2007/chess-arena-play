@@ -1,0 +1,67 @@
+let context;
+let impact;
+
+export function armBoardAudio() {
+  const BrowserAudio = globalThis.AudioContext || globalThis.webkitAudioContext;
+  if (!BrowserAudio) return Promise.resolve();
+  try {
+    context ??= new BrowserAudio();
+    if (context.state === 'suspended') return context.resume().catch(() => {});
+  } catch {
+    // Chess remains playable when audio output isn't available.
+  }
+  return Promise.resolve();
+}
+
+function strike(time, {low, high, decay, volume}) {
+  const tone = context.createOscillator();
+  const gain = context.createGain();
+  tone.type = 'sine';
+  tone.frequency.setValueAtTime(high, time);
+  tone.frequency.exponentialRampToValueAtTime(low, time + decay * .65);
+  gain.gain.setValueAtTime(.001, time);
+  gain.gain.exponentialRampToValueAtTime(volume, time + .002);
+  gain.gain.exponentialRampToValueAtTime(.001, time + decay);
+  tone.connect(gain).connect(context.destination);
+  tone.start(time);
+  tone.stop(time + decay + .01);
+}
+
+function tap(time, volume, frequency) {
+  if (!impact) {
+    const frames = Math.round(context.sampleRate * .055);
+    impact = context.createBuffer(1, frames, context.sampleRate);
+    const samples = impact.getChannelData(0);
+    for (let i = 0; i < frames; i++) {
+      samples[i] = (Math.random() * 2 - 1) * Math.exp(-i / (frames * .18));
+    }
+  }
+  const source = context.createBufferSource();
+  const filter = context.createBiquadFilter();
+  const gain = context.createGain();
+  source.buffer = impact;
+  filter.type = 'bandpass';
+  filter.frequency.value = frequency;
+  filter.Q.value = .8;
+  gain.gain.value = volume;
+  source.connect(filter).connect(gain).connect(context.destination);
+  source.start(time);
+}
+
+export function playBoardSound(event) {
+  if (context?.state !== 'running') return;
+  const when = context.currentTime + .008;
+  if (event === 'capture') {
+    tap(when, .33, 1550);
+    strike(when, {low:122,high:240,decay:.105,volume:.17});
+    tap(when+.039, .11, 880);
+  } else if (event === 'check' || event === 'finish') {
+    const notes = event === 'check' ? [440,587] : [392,494,587];
+    notes.forEach((pitch,index) => strike(when+.065*index, {low:pitch*.993,high:pitch,decay:.19,volume:.09}));
+    tap(when, .10, 1750);
+  } else {
+    tap(when, .24, 1950);
+    strike(when, {low:174,high:313,decay:.078,volume:.105});
+    if (event === 'castle') tap(when+.044, .15, 1450);
+  }
+}

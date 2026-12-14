@@ -60,7 +60,7 @@ export const scoreText = number => (number > .005 ? '+' : '')+(Math.abs(number) 
 const evalPercent = number => Math.max(7,Math.min(93,50+number*7));
 
 const names = {p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
-function boardView(game, ui, display, palette) {
+function boardView(ui, display, palette) {
   const {board,move,score} = display;
   const files = ui.flip ? 'hgfedcba' : 'abcdefgh';
   const ranks = ui.flip ? '12345678' : '87654321';
@@ -84,7 +84,7 @@ function boardView(game, ui, display, palette) {
     }
   }
   return '<div class="board-area"><div class="eval-rail" role="img" aria-label="White evaluation '+scoreText(score)+'"><span style="height:'+evalPercent(score)+'%"></span><b>'+scoreText(score)+'</b></div>'+
-    '<div class="board" role="group" aria-label="Chess board" data-palette="'+palette+'">'+cells.join('')+'</div></div>';
+    '<div class="board-frame"><div class="board" role="group" aria-label="Chess board" data-palette="'+palette+'">'+cells.join('')+'</div></div></div>';
 }
 export function clockText(time) {
   if (time === null) return '∞';
@@ -195,8 +195,9 @@ export function matchPage(state, ui, game, rules, page) {
     '<div class="board-meta"><strong>'+symbol(isBots?'swords':'user')+' '+(isBots?'AI vs AI':game.white.type===game.black.type?'Local two-player':'Human vs AI')+'</strong><div>'+
     (running?'<span class="pill live"><span class="status-dot"></span>Live</span>':pill(status))+
     pill(presets[game.control][0]+(presets[game.control][1]===null?'':' '+(presets[game.control][1]<60?presets[game.control][1]+'s':presets[game.control][1]/60+'+'+presets[game.control][2])))+
-    '</div></div>'+seatBar(state,game,ui.flip?'w':'b',rules)+boardView(game,ui,display,state.palette)+seatBar(state,game,ui.flip?'b':'w',rules,true)+
+    '</div></div>'+seatBar(state,game,ui.flip?'w':'b',rules)+boardView(ui,display,state.palette)+seatBar(state,game,ui.flip?'b':'w',rules,true)+
     '<div class="board-foot"><span>'+(game.result ? esc(game.reason) : (rules.turn()==='w'?'White':'Black')+' to move')+(ui.ply!==null&&display.ply<game.moves.length?' · Replay':'')+'</span><div>'+
+    iconBtn('board-sound',state.boardSound===false?'Unmute board sounds':'Mute board sounds',state.boardSound===false?'volume-x':'volume-2','aria-pressed="'+(state.boardSound!==false)+'"')+
     iconBtn('flip','Flip board','shuffle')+iconBtn('palette','Change board colors','sliders-horizontal')+iconBtn('fullscreen',ui.zoom?'Exit enlarged board':'Enlarge board',ui.zoom?'x':'expand')+'</div></div></section>'+
     '<div class="side-stack">'+matchDetails(game,ui,display,rules,readOnly)+(readOnly?'':state.job?.running?simulationCard(state):miniRank(state,game.control))+'</div></div>'+
     (readOnly?'':'<div class="dashboard-row">'+jump('Simulation queue','Run a series of AI matches','zap','simulate')+jump('Create a player','Design an AI personality','wand-sparkles','go-create')+jump('Match history','Replay completed games','archive','go-history')+'</div>');

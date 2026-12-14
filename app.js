@@ -4,6 +4,7 @@ import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
   shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage } from './views.js';
 import { newGame } from './core.js';
+import { armBoardAudio, playBoardSound } from './board-audio.js';
 
 const root = document.querySelector('#shell');
 const dialog = document.querySelector('#dialog');
@@ -174,7 +175,31 @@ function formError(form,message) {
   if (status) status.textContent=message;
   else toast(message);
 }
-function finish(result, reason) {
+const boardSound = () => state.boardSound !== false;
+function cueFor(move) {
+  if (boardSound() && !document.hidden) {
+    const type = /[+#]$/.test(move.san) ? 'check' : move.captured ? 'capture' :
+      move.san.startsWith('O-O') ? 'castle' : 'move';
+    playBoardSound(type);
+  }
+}
+function animateMove(move) {
+  if (!move || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const start = root.querySelector('[data-square="'+move.from+'"]');
+  const end = root.querySelector('[data-square="'+move.to+'"]');
+  const piece = end?.querySelector('img');
+  if (!start || !piece) return;
+  const from = start.getBoundingClientRect();
+  const to = end.getBoundingClientRect();
+  end.classList.add('in-flight');
+  const animation = piece.animate(
+    [{transform:'translate('+(from.x-to.x)+'px,'+(from.y-to.y)+'px) scale(1.04)'},
+      {transform:'translate(0,0) scale(1)'}],
+    {duration: Math.min(180, state.speed === 40 ? 100 : 180), easing:'cubic-bezier(.2,.78,.3,1)'}
+  );
+  animation.onfinish = () => end.classList.remove('in-flight');
+}
+function finish(result, reason, move = null) {
   const game=state.live;
   if (!recordGame(state,game,result,reason)) return;
   stopPending();
@@ -184,6 +209,10 @@ function finish(result, reason) {
   }
   save();
   if (viewingMatch() || route.startsWith('tournaments') || route==='home') render();
+  if (viewingMatch() && ui.ply===null) {
+    animateMove(move);
+    if (boardSound() && !document.hidden) playBoardSound('finish');
+  }
   toast(result+' · '+reason);
   if (state.job?.running) timer=setTimeout(advanceJob,650);
 }
@@ -200,7 +229,7 @@ function afterMove(input, elapsed = 0, before = Date.now()) {
     ui.selected=null;
     ui.suggestion='';
     if (ui.ply===state.live.moves.length-1) ui.ply=null;
-    if (data) {finish(...data);return;}
+    if (data) {finish(...data,move);return;}
     if (mode(state.live) && state.live.turnStarted===null) {
       // A single stepped move leaves the exhibition paused.
       save();
@@ -209,7 +238,13 @@ function afterMove(input, elapsed = 0, before = Date.now()) {
       save();
       scheduleAI();
     }
-    if (viewingMatch()) render();
+    if (viewingMatch()) {
+      render();
+      if (ui.ply===null) {
+        animateMove(move);
+        cueFor(move);
+      }
+    }
   } catch (error) {
     toast('Move rejected: '+error.message);
   }
@@ -317,10 +352,15 @@ function seek(ply) {
   const game=findViewGame();
   const end=game?.moves.length || 0;
   const next=Math.max(0,Math.min(end,ply));
+  const previous=ui.ply ?? end;
   ui.ply=next===end?null:next;
   ui.selected=null;
   ui.suggestion='';
   render();
+  if (next===previous+1 && game?.moves[next-1]) {
+    animateMove(game.moves[next-1]);
+    cueFor(game.moves[next-1]);
+  }
 }
 function replay() {
   if (ui.replay) {
@@ -476,6 +516,14 @@ function suggest() {
   setTimeout(work,18);
 }
 const actions = {
+  'board-sound':()=>{
+    state.boardSound=!boardSound();
+    if (state.boardSound) {
+      armBoardAudio().then(()=>{if (boardSound()) playBoardSound('move');});
+    }
+    save();
+    render();
+  },
   'sidebar':()=>{if (matchMedia('(max-width:690px)').matches) ui.mobile=!ui.mobile; else ui.compact=!ui.compact;render();},
   'theme':()=>{state.theme=state.theme==='light'?'dark':'light';save();render();},
   'palette':()=>{const list=['iris','sage','classic'];state.palette=list[(list.indexOf(state.palette)+1)%list.length];save();render();},
@@ -555,6 +603,9 @@ const actions = {
 document.addEventListener('click',event=>{
   const target=event.target.closest('[data-action]');
   if (!target || target.disabled) return;
+  if (boardSound() && ['square','step','run','promote','autoplay','forward','seek','resign-yes','draw-yes','draw-claim'].includes(target.dataset.action)) {
+    armBoardAudio();
+  }
   actions[target.dataset.action]?.(target);
 });
 document.addEventListener('input',event=>{
@@ -687,6 +738,7 @@ document.addEventListener('submit',async event=>{
   event.preventDefault();
   const submit=form.querySelector('[type=submit]');
   if (submit?.disabled) return;
+  if (boardSound() && ['match','simulation'].includes(form.dataset.form)) armBoardAudio();
   const data=new FormData(form);
   if (submit) submit.disabled=true;
   try { await formActions[form.dataset.form](form,data); }
