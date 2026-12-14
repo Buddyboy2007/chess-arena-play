@@ -42,7 +42,7 @@ export function shell(route, state, ui, view) {
   const heading = nav.flatMap(group => group[1]).find(section=>section[0]===active)?.[1] || 'Settings';
   const navLink = ([page,label,icon]) => '<a class="nav-link '+(page===active?'active':'')+'" href="#'+page+'" title="'+label+'" '+(page===active?'aria-current="page"':'')+'>'+symbol(icon)+'<span class="nav-label">'+label+'</span></a>';
   return '<div class="layout '+(ui.compact?'compact ':'')+(ui.mobile?'mobile-open':'')+'">'+
-    '<aside class="sidebar"><a class="brand" href="#home"><span class="brand-mark"><img src="'+asset('crown.png')+'" alt=""></span><span class="brand-name">Chess Arena</span></a>'+
+    '<aside class="sidebar"><a class="brand" href="#home"><span class="brand-mark"><img src="'+asset('crown.png')+'" alt=""></span><span class="brand-name">ChessBrawl</span></a>'+
     nav.map(([title,links])=>'<div class="nav-group"><div class="nav-caption">'+title+'</div>'+links.map(navLink).join('')+'</div>').join('')+
     '<div class="sidebar-end">'+navLink(['settings','Settings','settings'])+'<div class="sidebar-foot"><span class="status-dot"></span><span>Local workspace</span></div></div></aside>'+
     '<div class="content"><header class="topbar"><div class="topgroup">'+iconBtn('sidebar','Toggle navigation','panel-left','aria-expanded="'+(!ui.compact || ui.mobile)+'"')+'<span class="topdiv"></span><span class="crumb">'+heading+'</span></div>'+
@@ -209,7 +209,7 @@ function simulationCard(state) {
     btn(job.running?'stop-job':'resume-job',job.running?'Pause queue':'Resume queue',job.running?'pause':'play','soft')+'</section>';
 }
 export function homePage(state) {
-  return pageHead('Chess Arena','Play, customize your competitors, and watch the standings change.',btn('go-arena','Enter AI Arena','radio','primary'))+
+  return pageHead('ChessBrawl','Play, customize your competitors, and watch the standings change.',btn('go-arena','Enter AI Arena','radio','primary'))+
     '<section class="card section-card"><h2>Your workspace</h2><div class="stat-set"><div>Competitors<strong>'+state.players.length+'</strong></div><div>Completed matches<strong>'+state.games.length+'</strong></div><div>Countries represented<strong>'+new Set(state.players.filter(p=>p.country!=='XX').map(p=>p.country)).size+'</strong></div><div>Tournaments<strong>'+state.events.length+'</strong></div></div></section>'+
     '<div class="dashboard-row">'+jump('Play chess','Start a local match','swords','new-play')+jump('Create a player','Design an AI personality','wand-sparkles','go-create')+jump('Simulation queue','Run a series of AI matches','zap','simulate')+'</div>'+
     '<div style="margin-top:17px" class="side-stack">'+(state.job?simulationCard(state):'')+miniRank(state,'rapid')+'</div>';

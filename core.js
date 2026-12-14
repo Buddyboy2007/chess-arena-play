@@ -166,7 +166,7 @@ export function pgnFor(game) {
   const safe = name => name.replace(/["\\\r\n]/g,' ');
   board.setHeader('White',safe(game.white.name));
   board.setHeader('Black',safe(game.black.name));
-  board.setHeader('Event','Chess Arena');
+  board.setHeader('Event','ChessBrawl');
   board.setHeader('Date',game.date.slice(0,10).replaceAll('-','.'));
   board.setHeader('Result',game.result ?? '*');
   return board.pgn({maxWidth:78});

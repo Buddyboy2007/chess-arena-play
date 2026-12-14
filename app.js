@@ -524,7 +524,7 @@ const actions = {
   'edit-player':el=>{const player=playerById(el.dataset.id);if (player) modal('Edit '+player.name,creatorForm(player));},
   'random-color':el=>{const form=el.closest('form');form.elements.color.value=randomColor();updatePreview(form);},
   'suggest':suggest,
-  'pgn':()=>{const game=findViewGame();if (game) download('chess-arena-'+game.id+'.pgn',pgnFor(game),'application/x-chess-pgn');},
+  'pgn':()=>{const game=findViewGame();if (game) download('chessbrawl-'+game.id+'.pgn',pgnFor(game),'application/x-chess-pgn');},
   'fen':async()=>{
     const game=findViewGame();if (!game) return;
     const ply=ui.ply ?? game.moves.length;
@@ -549,7 +549,7 @@ const actions = {
     } else beginJob(event.name,pairs,event.control,event.rated,event.id);
   },
   'import-pgn':()=>modal('Import a PGN','<form data-form="pgn"><label>Paste one completed or partial game<textarea name="text" required rows="6" spellcheck="false"></textarea></label>'+cancelFooter('Import replay')+'</form>'),
-  'backup':()=>download('chess-arena-backup.json',JSON.stringify(state,null,2),'application/json'),
+  'backup':()=>download('chessbrawl-backup.json',JSON.stringify(state,null,2),'application/json'),
   'restore':()=>modal('Import a backup','<p class="dialog-desc">Importing replaces this browser’s workspace. Export a copy first if you want to keep it.</p><form data-form="restore"><label>Backup file<input name="file" type="file" accept="application/json,.json" required></label>'+cancelFooter('Replace workspace')+'</form>'),
 };
 document.addEventListener('click',event=>{
@@ -668,7 +668,7 @@ const formActions = {
     if (!file?.size||file.size>12_000_000) throw Error('Choose an Arena backup smaller than 12 MB.');
     const backup=JSON.parse(await file.text());
     if (!Array.isArray(backup.players)||!Array.isArray(backup.games)||!Array.isArray(backup.events)||!backup.live||
-        !['light','dark'].includes(backup.theme)||!['iris','sage','classic'].includes(backup.palette)) throw Error('This is not a Chess Arena backup.');
+        !['light','dark'].includes(backup.theme)||!['iris','sage','classic'].includes(backup.palette)) throw Error('This is not a ChessBrawl backup.');
     if (!backup.players.some(player=>player.id==='local') || !backup.players.every(player=>typeof player.id==='string' &&
       typeof player.name==='string' && countryCodes.includes(player.country) && ['bot','human'].includes(player.type) && Number.isInteger(player.start)))
       throw Error('This backup has invalid player records.');
