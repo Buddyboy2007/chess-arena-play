@@ -62,7 +62,7 @@ export const scoreText = number => (number > .005 ? '+' : '')+(Math.abs(number) 
 const evalPercent = number => Math.max(7,Math.min(93,50+number*7));
 
 const names = {p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
-function boardView(ui, display, palette, humanTurn, watch = false) {
+function boardView(ui, display, palette, humanTurn, watch = false, boardLabel = watch ? 'Spectator chess board' : 'Chess board') {
   const {board,move,score} = display;
   const files = ui.flip ? 'hgfedcba' : 'abcdefgh';
   const ranks = ui.flip ? '12345678' : '87654321';
@@ -88,7 +88,7 @@ function boardView(ui, display, palette, humanTurn, watch = false) {
     }
   }
   return '<div class="board-area"><div class="eval-rail" role="img" aria-label="White evaluation '+scoreText(score)+'"><span style="height:'+evalPercent(score)+'%"></span><b>'+scoreText(score)+'</b></div>'+
-    '<div class="board-frame"><div class="board" role="group" aria-label="'+(watch?'Spectator chess board':'Chess board')+'" data-palette="'+palette+'">'+cells.join('')+'</div></div></div>';
+    '<div class="board-frame"><div class="board" role="group" aria-label="'+esc(boardLabel)+'" data-palette="'+palette+'">'+cells.join('')+'</div></div></div>';
 }
 export function clockText(time) {
   if (time === null) return '∞';
@@ -232,10 +232,24 @@ function simulationCard(state) {
     btn(job.running?'stop-job':'resume-job',job.running?'Pause queue':'Resume queue',job.running?'pause':'play','soft')+'</section>';
 }
 export function homePage(state) {
-  return pageHead('ChessBrawl','Play, customize your competitors, and watch the standings change.',btn('go-arena','Enter AI Arena','radio','primary'))+
-    '<section class="card section-card"><h2>Your workspace</h2><div class="stat-set"><div>Competitors<strong>'+state.players.length+'</strong></div><div>Completed matches<strong>'+state.games.length+'</strong></div><div>Countries represented<strong>'+new Set(state.players.filter(p=>p.country!=='XX').map(p=>p.country)).size+'</strong></div><div>Tournaments<strong>'+state.events.length+'</strong></div></div></section>'+
-    '<div class="dashboard-row">'+jump('Play chess','Start a local match','swords','new-play')+jump('Create a player','Design an AI personality','wand-sparkles','go-create')+jump('Simulation queue','Run a series of AI matches','zap','simulate')+'</div>'+
-    '<div style="margin-top:17px" class="side-stack">'+(state.job?simulationCard(state):'')+miniRank(state,'rapid')+'</div>';
+  const game=state.live;
+  const players=state.players.filter(player=>!player.archived);
+  const countries=new Set(players.filter(player=>player.country!=='XX').map(player=>player.country)).size;
+  const figure='<figure class="home-preview">'+
+    boardView({},shownGame(game,{}),state.palette,false,true,'Current ChessBrawl position')+
+    '<figcaption><strong>'+esc(game.white.name)+' <span>vs.</span> '+esc(game.black.name)+'</strong><span>'+
+    (game.result?esc(game.result):esc(presets[game.control][0]))+'</span></figcaption></figure>';
+  return '<section class="home-hero" aria-labelledby="home-title"><div class="home-intro">'+
+    '<h1 id="home-title">ChessBrawl</h1><p>Play a game, create your own competitor, or watch three AI matches in the Arena.</p>'+
+    '<div class="home-actions">'+btn('new-play','Play chess','swords','primary')+btn('go-arena','Open AI Arena','radio')+'</div>'+
+    '</div>'+figure+'</section>'+
+    '<div class="home-summary"><section class="card section-card"><h2>Your workspace</h2>'+
+    '<div class="stat-set"><div>Competitors<strong>'+players.length+'</strong></div><div>Completed matches<strong>'+state.games.length+'</strong></div><div>Countries represented<strong>'+countries+'</strong></div><div>Tournaments<strong>'+state.events.length+'</strong></div></div></section>'+
+    miniRank(state,'rapid')+'</div>'+
+    '<div class="dashboard-row">'+jump('Create a player','Design an AI personality','wand-sparkles','go-create')+
+    jump('Simulation queue','Run a series of AI matches','zap','simulate')+
+    jump('Match history','Replay completed games','archive','go-history')+'</div>'+
+    (state.job?'<div class="home-queue">'+simulationCard(state)+'</div>':'');
 }
 export function playersPage(state, ui) {
   const q = ui.playerSearch.trim().toLowerCase();

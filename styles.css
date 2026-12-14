@@ -164,3 +164,39 @@ dialog{width:min(620px,calc(100% - 28px));max-height:calc(100dvh - 38px);overflo
 .watch-player p,.watch-last { font-size:12px; }
 .watch-board .square-cell { cursor:default; }
 @media (max-width:620px) { .watch-content { grid-template-columns:1fr; } .watch-tabs button { font-size:12px; padding:8px 6px; } }
+
+.home-hero {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(220px,330px);
+  align-items:center;
+  gap:clamp(22px,5vw,68px);
+  padding:clamp(22px,4vw,48px);
+  color:#faf9ec;
+  background:radial-gradient(ellipse at 95% 0%,#3f5c37 0%,transparent 58%),#1a2d23;
+  border:1px solid #4c6c4e;
+  border-radius:16px;
+}
+.home-intro h1 { font-size:clamp(37px,6.2vw,76px); }
+.home-intro p { font-size:clamp(15px,1.5vw,19px); color:#dce6d5; margin-top:13px; max-width:37ch; }
+.home-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:24px; }
+.home-actions .button { background:transparent; border-color:#899f8c; color:#f9f9eb; min-height:42px; }
+.home-actions .button:hover { background:#314e3d; }
+.home-actions .primary { background:#e9efcf; border-color:#e9efcf; color:#263b2a; }
+.home-actions .primary:hover { background:#f5f6e5; }
+.home-preview { margin:0; min-width:0; width:100%; max-width:330px; }
+.home-preview .board-area { display:block; }
+.home-preview .eval-rail { display:none; }
+.home-preview figcaption { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; margin-top:10px; color:#e0e8d6; font-size:12px; }
+.home-preview figcaption strong { color:#fffdf0; overflow-wrap:anywhere; }
+.home-preview figcaption strong span { color:#d4dfcd; font-weight:400; }
+.home-summary { display:grid; grid-template-columns:minmax(0,1.12fr) minmax(0,1fr); gap:16px; margin-top:18px; }
+.home-summary .stat-set { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.home-queue { margin-top:16px; }
+@media (max-width:800px) {
+  .home-hero { gap:22px; grid-template-columns:minmax(0,1fr) minmax(185px,.9fr); }
+}
+@media (max-width:620px) {
+  .home-hero,.home-summary { grid-template-columns:1fr; }
+  .home-actions { margin-top:17px; }
+  .home-preview { justify-self:center; }
+}
