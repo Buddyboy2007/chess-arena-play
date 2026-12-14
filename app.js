@@ -1,0 +1,705 @@
+import { Chess, DEFAULT_POSITION, colors, attributes, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
+  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite } from './core.js';
+import { evaluate, chooseMove, gradeMove } from './engine.js';
+import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage } from './views.js';
+import { newGame } from './core.js';
+
+const root = document.querySelector('#shell');
+const dialog = document.querySelector('#dialog');
+const toastEl = document.querySelector('#toast');
+const storageKey = 'chess-arena-v1';
+const playerById = id => state.players.find(player=>player.id===id);
+const getRoute = () => location.hash.slice(1).split('?')[0] || 'arena';
+const allowedPages = ['arena','play','home','players','create','rankings','countries','tournaments','history','settings'];
+let route = getRoute();
+let state;
+let pending = 0;
+let timer = 0;
+let worker;
+let replayTimer;
+let toastTimer;
+let rules;
+let renderRoute;
+const ui = {compact:false,mobile:false,zoom:false,flip:false,selected:null,focusSquare:'e2',tab:'Moves',ply:null,replay:false,suggestion:'',
+  playerSearch:'',rankSearch:'',countrySearch:'',historySearch:'',control:'rapid',kind:'bot',rankCountry:'',pool:'bot-bot',sort:'rating'};
+
+function restoreState() {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      loadGame(saved.live);
+      if (Array.isArray(saved.players) && Array.isArray(saved.games) && Array.isArray(saved.events)) {
+        const known = new Set(saved.players.map(player=>player.id));
+        saved.players.unshift(...withRandomFrames(starterPlayers).filter(player=>!known.has(player.id)));
+        if (saved.live.id==='arena-demo' && saved.live.white.id!=='lancero') saved.live=initialState().live;
+        return saved;
+      }
+    }
+  } catch {}
+  return initialState();
+}
+state = restoreState();
+rules = loadGame(state.live);
+function save() {
+  try {
+    localStorage.setItem(storageKey,JSON.stringify(state));
+  } catch {
+    toast('Browser storage is full or unavailable. Export a backup in Settings.');
+  }
+}
+save();
+
+function graph(canvas) {
+  const points = JSON.parse(canvas.dataset.points);
+  const bounds = canvas.getBoundingClientRect();
+  if (!bounds.width || !bounds.height || !points.length) return;
+  const dpr = Math.min(devicePixelRatio || 1,2);
+  canvas.width = Math.round(bounds.width*dpr);
+  canvas.height = Math.round(bounds.height*dpr);
+  const ctx = canvas.getContext('2d');
+  const width = bounds.width, height = bounds.height, pad = 12;
+  ctx.scale(dpr,dpr);
+  const theme = getComputedStyle(document.documentElement);
+  ctx.strokeStyle = theme.getPropertyValue('--line');
+  for (const ratio of [.25,.5,.75]) {
+    ctx.beginPath(); ctx.moveTo(0,height*ratio); ctx.lineTo(width,height*ratio); ctx.stroke();
+  }
+  const low = Math.min(...points), hi = Math.max(...points), range = Math.max(hi-low,.1);
+  const left = points.length>1?pad:width/2;
+  const xy = (v,i) => [left+(width-2*pad)*i/Math.max(points.length-1,1),
+    hi===low ? height/2 : height-pad-(height-2*pad)*(v-low)/range];
+  ctx.strokeStyle = theme.getPropertyValue('--accent');
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  points.forEach((p,i) => { const [x,y]=xy(p,i); if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+  ctx.stroke();
+  const [endX,endY]=xy(points.at(-1),points.length-1);
+  ctx.beginPath();ctx.arc(endX,endY,3,0,Math.PI*2);ctx.fill();
+}
+function findViewGame() {
+  const [page,id] = route.split('/');
+  return page==='history' && id ? state.games.find(game=>game.id===id) : state.live;
+}
+function resetBoardUI() {
+  ui.ply = null;
+  ui.zoom = false;
+  ui.selected = null;
+  ui.suggestion = '';
+  ui.tab = 'Moves';
+  ui.replay = false;
+  clearInterval(replayTimer);
+}
+function render() {
+  document.documentElement.dataset.theme = state.theme;
+  const [page,id] = route.split('/');
+  const currentFocus = root.contains(document.activeElement) ? document.activeElement : null;
+  const {filter,square,tab,action} = currentFocus?.dataset || {};
+  const cursor = currentFocus?.type === 'search' ? currentFocus.selectionStart : null;
+  const pastScroll = root.querySelector('.move-list')?.scrollTop || 0;
+  let main;
+  if (page==='arena'||page==='play') main = matchPage(state,ui,state.live,rules,page);
+  else if (page==='home') main = homePage(state);
+  else if (page==='players') main = id&&playerById(id)?profilePage(state,playerById(id)):playersPage(state,ui);
+  else if (page==='create') main = creatorPage();
+  else if (page==='rankings') main = rankingsPage(state,ui);
+  else if (page==='countries') main = countriesPage(state,ui,countryCodes.includes(id)?id:null);
+  else if (page==='tournaments') main = tournamentsPage(state,state.events.find(event=>event.id===id));
+  else if (page==='history') {
+    const game = state.games.find(entry=>entry.id===id);
+    main = game ? matchPage(state,ui,game,loadGame(game),page) : historyPage(state,ui);
+  } else if (page==='settings') main = settingsPage(state);
+  else main = empty('circle-help','Page unavailable','Browse your workspace from the navigation.');
+  const preservedCreator = page==='create' && renderRoute===route ? root.querySelector('form[data-form=player]') : null;
+  root.innerHTML = shell(route,state,ui,main);
+  if (preservedCreator) {root.querySelector('form[data-form=player]')?.replaceWith(preservedCreator);updatePreview(preservedCreator);}
+  renderRoute = route;
+  const newFocus = filter ? root.querySelector('[data-filter="'+filter+'"]') :
+    square ? root.querySelector('[data-square="'+square+'"]') :
+    tab ? root.querySelector('[data-tab="'+tab+'"]') : action ? root.querySelector('[data-action="'+action+'"]') : null;
+  newFocus?.focus({preventScroll:true});
+  if (cursor!==null && filter && newFocus?.type==='search') newFocus.setSelectionRange(cursor,cursor);
+  const moves = root.querySelector('.move-list');
+  if (moves) {
+    moves.scrollTop = ui.ply === null ? moves.scrollHeight : pastScroll;
+    const current = moves.querySelector('.current');
+    if (current && (current.offsetTop<moves.offsetTop+moves.scrollTop || current.offsetTop>moves.offsetTop+moves.scrollTop+moves.clientHeight-25))
+      current.scrollIntoView({block:'nearest'});
+  }
+  root.querySelectorAll('canvas[data-points]').forEach(graph);
+  const creator = root.querySelector('form[data-form=player]');
+  if (creator && !creator.elements.color.dataset.initialized) {
+    creator.elements.color.value = randomColor();
+    creator.elements.color.dataset.initialized='true';
+    updatePreview(creator);
+  }
+}
+function toast(message) {
+  clearTimeout(toastTimer);
+  toastEl.textContent = message;
+  toastEl.classList.add('visible');
+  toastTimer = setTimeout(()=>toastEl.classList.remove('visible'),4400);
+}
+function go(page) {
+  if (location.hash.slice(1)===page) render();
+  else location.hash=page;
+}
+window.addEventListener('hashchange',()=>{
+  route = getRoute();
+  if (!allowedPages.includes(route.split('/')[0])) route='arena';
+  ui.mobile=false;
+  resetBoardUI();
+  render();
+  window.scrollTo({top:0});
+});
+window.addEventListener('resize',()=>root.querySelectorAll('canvas[data-points]').forEach(graph));
+const mode = game => game.white.type==='bot' && game.black.type==='bot';
+const seat = (game,color) => color==='w'?game.white:game.black;
+const activeSeat = () => seat(state.live,rules.turn());
+const viewingMatch = () => route==='arena' || route==='play';
+const canPlay = () => viewingMatch() && !state.live.result && activeSeat().type==='human' && (ui.ply===null||ui.ply===state.live.moves.length);
+
+function modal(title,body) {
+  dialog.innerHTML='<div class="dialog-head"><h2 id="dialog-title">'+esc(title)+'</h2>'+iconBtn('close-dialog','Close','x')+'</div>'+body;
+  if (!dialog.open) dialog.showModal();
+}
+function confirmAction(title,description,action,label,detail='') {
+  modal(title,'<p class="dialog-desc">'+esc(description)+'</p><div class="form-actions">'+btn('close-dialog','Cancel')+btn(action,label,null,'primary',detail)+'</div>');
+}
+function formError(form,message) {
+  const status=form.querySelector('.form-error');
+  if (status) status.textContent=message;
+  else toast(message);
+}
+function finish(result, reason) {
+  const game=state.live;
+  if (!recordGame(state,game,result,reason)) return;
+  stopPending();
+  if (state.job?.pairs[state.job.index]?.gameId === game.id) {
+    state.job.index++;
+    if (state.job.index===state.job.pairs.length) state.job.running=false;
+  }
+  save();
+  if (viewingMatch() || route.startsWith('tournaments') || route==='home') render();
+  toast(result+' · '+reason);
+  if (state.job?.running) timer=setTimeout(advanceJob,650);
+}
+function afterMove(input, elapsed = 0, before = Date.now()) {
+  if (state.live.result) return;
+  if (remaining(state.live,rules.turn(),before) === 0) {finish(...timeoutResult(rules));return;}
+  try {
+    const position = rules.fen();
+    const data = appendMove(state.live,rules,input,null,elapsed,before);
+    const move = state.live.moves.at(-1);
+    move.eval=evaluate(rules);
+    move.grade=gradeMove(position,move);
+    if (state.live.turnStarted!==null) state.live.turnStarted=Date.now();
+    ui.selected=null;
+    ui.suggestion='';
+    if (ui.ply===state.live.moves.length-1) ui.ply=null;
+    if (data) {finish(...data);return;}
+    if (mode(state.live) && state.live.turnStarted===null) {
+      // A single stepped move leaves the exhibition paused.
+      save();
+    } else {
+      if (state.live.turnStarted===null) state.live.turnStarted=before;
+      save();
+      scheduleAI();
+    }
+    if (viewingMatch()) render();
+  } catch (error) {
+    toast('Move rejected: '+error.message);
+  }
+}
+function stopPending() {
+  pending++;
+  clearTimeout(timer);
+  if (worker) worker.terminate();
+  worker=null;
+}
+function pause() {
+  stopPending();
+  pauseGame(state.live,rules.turn());
+  save();
+}
+function ensureWorker() {
+  if (worker || globalThis.ARENA_PORTABLE) return;
+  try {
+    worker = new Worker('./worker.js',{type:'module'});
+    worker.onmessage = ({data}) => aiResponse(data);
+    worker.onerror = () => {
+      pause();
+      if (state.job) state.job.running=false;
+      save();
+      if (viewingMatch()) render();
+      toast('The chess engine stopped. Resume to restart it.');
+    };
+  } catch {
+    worker=null;
+  }
+}
+let requestStarted;
+function askAI() {
+  if (state.live.result || activeSeat().type!=='bot') return;
+  const game=state.live;
+  const data={token:++pending,fen:rules.fen(),ply:game.moves.length,player:activeSeat(),time:remaining(game,rules.turn())};
+  requestStarted=Date.now();
+  ensureWorker();
+  if (worker) worker.postMessage(data);
+  else {
+    setTimeout(()=>{
+      if (data.token!==pending) return;
+      try { aiResponse({token:data.token,move:chooseMove(data.fen,data.player,data.ply,data.time)}); }
+      catch (error) { aiResponse({token:data.token,error:error.message}); }
+    },0);
+  }
+}
+function aiResponse({token,move,error}) {
+  if (token!==pending || state.live.result || activeSeat().type!=='bot') return;
+  if (!move) {
+    const ruling=terminal(rules);
+    if (ruling) finish(...ruling);
+    else {
+      pause();
+      if (state.job) state.job.running=false;
+      save();
+      if (viewingMatch()) render();
+      toast(error?'Engine paused after a calculation error.':'Engine returned no move.');
+    }
+    return;
+  }
+  const now=Date.now();
+  afterMove({from:move.from,to:move.to,promotion:move.promotion},now-requestStarted,now);
+  if (!state.live.result && claimable(rules) && activeSeat().type==='bot' && state.live.turnStarted!==null)
+    finish('1/2-1/2','Draw claimed by '+activeSeat().name);
+}
+function scheduleAI() {
+  clearTimeout(timer);
+  if (state.live.result || state.live.turnStarted===null || activeSeat().type!=='bot') return;
+  const speed=state.job?.running?Math.min(state.speed,55):state.speed;
+  timer=setTimeout(askAI,speed);
+}
+function tick() {
+  if (state.live.result || state.live.turnStarted===null) return;
+  const turn=rules.turn(), ms=remaining(state.live,turn);
+  if (ms===0) { finish(...timeoutResult(rules));return; }
+  if (!viewingMatch()) return;
+  const clock=root.querySelector('[data-clock="'+turn+'"]');
+  if (clock) {clock.textContent=clockText(ms);clock.classList.toggle('low',ms!==null&&ms<15000);}
+}
+setInterval(tick,250);
+function moveSquare(square) {
+  if (!canPlay()) return;
+  ui.focusSquare=square;
+  const piece=rules.get(square);
+  if (ui.selected===square) ui.selected=null;
+  else if (piece?.color===rules.turn()) ui.selected=square;
+  else if (ui.selected) {
+    const moves=rules.moves({square:ui.selected,verbose:true}).filter(move=>move.to===square);
+    if (moves.length>1 && moves[0].promotion) {
+      modal('Promote pawn','<div class="promotion">'+moves.map(move=>'<button type="button" data-action="promote" data-to="'+square+'" data-piece="'+move.promotion+'" title="Promote to '+({q:'queen',r:'rook',b:'bishop',n:'knight'}[move.promotion])+'"><img src="'+asset('pieces/'+move.color+move.promotion.toUpperCase()+'.png')+'" alt="'+({q:'Queen',r:'Rook',b:'Bishop',n:'Knight'}[move.promotion])+'"></button>').join('')+'</div>');
+      return;
+    }
+    if (moves.length) {
+      afterMove({from:ui.selected,to:square},state.live.turnStarted===null?0:Date.now()-state.live.turnStarted);
+      root.querySelector('[data-square="'+square+'"]')?.focus({preventScroll:true});
+      return;
+    }
+    ui.selected=null;
+  }
+  render();
+  root.querySelector('[data-square="'+square+'"]')?.focus({preventScroll:true});
+}
+function seek(ply) {
+  const game=findViewGame();
+  const end=game?.moves.length || 0;
+  const next=Math.max(0,Math.min(end,ply));
+  ui.ply=next===end?null:next;
+  ui.selected=null;
+  ui.suggestion='';
+  render();
+}
+function replay() {
+  if (ui.replay) {
+    clearInterval(replayTimer);
+    ui.replay=false;
+    render();
+    return;
+  }
+  const game=findViewGame();
+  if (!game?.moves.length) return;
+  ui.replay=true;
+  if (ui.ply===null) seek(0);
+  else render();
+  replayTimer=setInterval(()=>{
+    if (ui.ply===null || !findViewGame() || ui.ply+1>=findViewGame().moves.length) {
+      clearInterval(replayTimer);
+      ui.replay=false;
+      seek(findViewGame()?.moves.length || 0);
+    } else seek(ui.ply+1);
+  },600);
+}
+function swapGame(game, start, page) {
+  stopPending();
+  state.live=game;
+  rules=loadGame(game);
+  resetBoardUI();
+  ui.flip=game.black.id==='local' && game.white.type==='bot';
+  if (start) game.turnStarted=Date.now();
+  save();
+  if (page) go(page);
+  if (start) scheduleAI();
+  const ruling=terminal(rules);
+  if (ruling) finish(...ruling);
+  if (!page) render();
+}
+const cancelFooter = (submit) => '<p class="form-error" role="alert"></p><div class="form-actions">'+btn('close-dialog','Cancel')+'<button class="button primary" type="submit">'+esc(submit)+'</button></div>';
+function newMatch(isPlay) {
+  const bots=state.players.filter(player=>player.type==='bot');
+  const players=isPlay?state.players:bots;
+  const page=isPlay?'play':'arena';
+  modal(isPlay?'Start a chess match':'New AI match',
+    '<form data-form="match" data-page="'+page+'"><div class="form-row"><label>White<select name="white">'+playerOptions(players,isPlay?'local':bots[0]?.id)+'</select></label>'+
+    '<label>Black<select name="black">'+playerOptions(players,isPlay?bots[0]?.id:bots[1]?.id)+'</select></label></div>'+
+    '<div class="form-row"><label>Time control<select name="control">'+controlOptions('rapid')+'</select></label><label class="check-row"><input name="rated" type="checkbox" '+(isPlay?'':'checked')+'> Rated match</label></div>'+
+    '<label>Starting position <span class="small muted">Optional FEN</span><input name="fen" spellcheck="false" placeholder="Standard starting position"></label>'+
+    (!state.live.result && state.live.moves.length && state.live.id!=='arena-demo'?'<p class="note">Starting a match replaces the unfinished board.</p>':'')+cancelFooter('Start match')+'</form>');
+}
+function randomColor() {return colors[Math.floor(Math.random()*colors.length)];}
+function updatePreview(form) {
+  const box=root.querySelector('#profile-preview');
+  if (!box) return;
+  const fields=form.elements;
+  const player={name:fields.name.value.trim()||'New player',country:fields.country.value,color:fields.color.value,image:form.previewImage};
+  box.innerHTML=avatar(player,'big')+'<div><h3>'+esc(player.name)+'</h3><p>'+flag(player.country)+' '+esc(countryName(player.country))+' · '+esc(fields.start.value)+' Elo</p></div>';
+}
+async function resizeImage(file) {
+  if (!file) return '';
+  if (!/image\/(png|jpeg|webp)/.test(file.type)) throw Error('Choose a PNG, JPEG, or WebP image.');
+  if (file.size>10_000_000) throw Error('Use an image smaller than 10 MB.');
+  const bitmap=await createImageBitmap(file);
+  const canvas=document.createElement('canvas');
+  canvas.width=128;
+  canvas.height=128;
+  const side=Math.min(bitmap.width,bitmap.height);
+  canvas.getContext('2d').drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,128,128);
+  bitmap.close();
+  return canvas.toDataURL('image/webp',.84);
+}
+function buildQueue(count, selected, method) {
+  const pairs=[];
+  let ids=[...selected];
+  const available=ids.map(playerById);
+  for (let n=0;n<count;n++) {
+    if (n%2===1) {
+      pairs.push({white:pairs[n-1].black,black:pairs[n-1].white});
+      continue;
+    }
+    const white=available[Math.floor(Math.random()*available.length)];
+    let opponents=available.filter(player=>player.id!==white.id);
+    if (method==='similar') {
+      opponents.sort((a,b)=>Math.abs(a.start-white.start)-Math.abs(b.start-white.start));
+      opponents=opponents.slice(0,Math.min(2,opponents.length));
+    }
+    const black=opponents[Math.floor(Math.random()*opponents.length)];
+    pairs.push({white:white.id,black:black.id});
+  }
+  return pairs;
+}
+function simulationDialog() {
+  const bots=state.players.filter(player=>player.type==='bot');
+  modal('Simulation queue','<p class="dialog-desc">Queue AI matches in this browser. Each pairing swaps colors on the return game.</p>'+
+    '<form data-form="simulation"><div class="form-row"><label>Matches<input name="count" type="number" min="1" max="100" value="6" required></label>'+
+    '<label>Matchmaking<select name="method"><option value="similar">Similar starting Elo</option><option value="random">Random opponents</option></select></label></div>'+
+    '<label>Time control<select name="control">'+controlOptions('blitz')+'</select></label>'+
+    '<fieldset><legend>Select bots</legend>'+bots.map(player=>'<label class="check-row"><input type="checkbox" name="bots" value="'+esc(player.id)+'" checked> '+flag(player.country)+' '+esc(player.name)+'</label>').join('')+'</fieldset>'+
+    '<label class="check-row"><input type="checkbox" name="rated" checked> Rated games</label>'+cancelFooter('Run queue')+'</form>');
+}
+function advanceJob() {
+  const job=state.job;
+  if (!job?.running) return;
+  const pair=job.pairs[job.index];
+  if (!pair) {job.running=false;save();return;}
+  if (pair.gameId===state.live.id && !state.live.result) {
+    if (state.live.turnStarted===null) state.live.turnStarted=Date.now();
+    save();
+    scheduleAI();
+    if (viewingMatch()) render();
+    return;
+  }
+  const white=playerById(pair.white), black=playerById(pair.black);
+  if (!white || !black) {job.running=false;save();toast('A scheduled competitor is missing.');return;}
+  const game=newGame(white,black,{control:job.control,rated:job.rated,event:job.event,pairing:pair.id});
+  pair.gameId=game.id;
+  swapGame(game,true);
+}
+function beginJob(name, pairs, control, rated, event='') {
+  stopPending();
+  state.job={name,pairs:pairs.map(pair=>({...pair,gameId:null})),index:0,control,rated,event,running:true};
+  advanceJob();
+  go('arena');
+}
+function eventModal() {
+  const available=state.players.filter(player=>player.type==='bot');
+  modal('Create tournament','<form data-form="event"><label>Tournament name<input name="name" maxlength="65" required placeholder="Arena Championship"></label>'+
+    '<div class="form-row"><label>Format<select name="format"><option>Round robin</option><option>Double round robin</option></select></label>'+
+    '<label>Time control<select name="control">'+controlOptions('blitz')+'</select></label></div><fieldset><legend>Competitors</legend>'+
+    available.map(player=>'<label class="check-row"><input type="checkbox" name="bots" value="'+player.id+'" checked> '+flag(player.country)+' '+esc(player.name)+'</label>').join('')+'</fieldset>'+
+    '<label class="check-row"><input type="checkbox" name="rated" checked> Rated tournament</label>'+cancelFooter('Create tournament')+'</form>');
+}
+function download(name,data,type) {
+  const url=URL.createObjectURL(new Blob([data],{type}));
+  const anchor=document.createElement('a');
+  anchor.href=url;
+  anchor.download=name;
+  anchor.click();
+  setTimeout(()=>URL.revokeObjectURL(url),4000);
+}
+function suggest() {
+  const game=findViewGame();
+  if (!game) return;
+  const ply=ui.ply ?? game.moves.length;
+  const fen=ply?game.moves[ply-1].fen:game.fen;
+  const hint=document.querySelector('#suggestion');
+  if (hint) hint.textContent='Calculating…';
+  const work=()=>{
+    if (route.startsWith('arena')||route.startsWith('play')||route.startsWith('history/')) {
+      const candidate=chooseMove(fen,{start:2300,style:'Balanced',attrs:{calculation:70,consistency:90,resistance:100}},ply);
+      ui.suggestion=candidate?'Candidate: '+candidate.san+' ('+candidate.from+'–'+candidate.to+')':'This position has no legal move.';
+      const current=document.querySelector('#suggestion');
+      if (current) current.textContent=ui.suggestion;
+    }
+  };
+  setTimeout(work,18);
+}
+const actions = {
+  'sidebar':()=>{if (matchMedia('(max-width:690px)').matches) ui.mobile=!ui.mobile; else ui.compact=!ui.compact;render();},
+  'theme':()=>{state.theme=state.theme==='light'?'dark':'light';save();render();},
+  'palette':()=>{const list=['iris','sage','classic'];state.palette=list[(list.indexOf(state.palette)+1)%list.length];save();render();},
+  'fullscreen':()=>{ui.zoom=!ui.zoom;render();},
+  'square':el=>moveSquare(el.dataset.square),
+  'promote':el=>{dialog.close();if (canPlay()&&ui.selected) afterMove({from:ui.selected,to:el.dataset.to,promotion:el.dataset.piece});},
+  'flip':()=>{ui.flip=!ui.flip;render();},
+  'tab':el=>{ui.tab=el.dataset.tab;render();},
+  'seek':el=>seek(Number(el.dataset.ply)),
+  'first':()=>seek(0),
+  'last':()=>seek(findViewGame()?.moves.length||0),
+  'back':()=>seek((ui.ply ?? findViewGame()?.moves.length ?? 0)-1),
+  'forward':()=>seek((ui.ply ?? findViewGame()?.moves.length ?? 0)+1),
+  'autoplay':replay,
+  'run':()=>{
+    if (!viewingMatch()||!mode(state.live)||state.live.result) return;
+    if (state.live.turnStarted!==null) {
+      pause();
+      if (state.job?.running) state.job.running=false;
+    } else {
+      const job=state.job;
+      if (job?.pairs[job.index]?.gameId===state.live.id) job.running=true;
+      state.live.turnStarted=Date.now();
+      scheduleAI();
+    }
+    save();
+    render();
+  },
+  'step':()=>{if (!state.live.result && mode(state.live) && state.live.turnStarted===null) askAI();},
+  'resign':()=>confirmAction('Resign match?',activeSeat().name+' will forfeit the game.','resign-yes','Resign'),
+  'resign-yes':()=>{dialog.close();if (!state.live.result) finish(rules.turn()==='w'?'0-1':'1-0','Resignation');},
+  'draw-offer':()=>{
+    const other=seat(state.live,opposite(rules.turn()));
+    if (other.type==='human') confirmAction('Draw offer',other.name+' can accept and end the match as a draw.','draw-yes','Accept draw');
+    else if (rules.history().length>=24 && Math.abs(evaluate(rules))<65) confirmAction('Draw offer',other.name+' accepts the offer in this balanced position.','draw-yes','Confirm draw');
+    else toast(other.name+' declined the draw offer.');
+  },
+  'draw-yes':()=>{dialog.close();finish('1/2-1/2','Draw by agreement');},
+  'draw-claim':()=>{if (claimable(rules)) finish('1/2-1/2','Draw claimed');},
+  'new-play':()=>newMatch(true),
+  'new-match':()=>newMatch(false),
+  'go-create':()=>go('create'),
+  'go-arena':()=>go('arena'),
+  'go-history':()=>go('history'),
+  'close-dialog':()=>dialog.close(),
+  'edit-player':el=>{const player=playerById(el.dataset.id);if (player) modal('Edit '+player.name,creatorForm(player));},
+  'random-color':el=>{const form=el.closest('form');form.elements.color.value=randomColor();updatePreview(form);},
+  'suggest':suggest,
+  'pgn':()=>{const game=findViewGame();if (game) download('chess-arena-'+game.id+'.pgn',pgnFor(game),'application/x-chess-pgn');},
+  'fen':async()=>{
+    const game=findViewGame();if (!game) return;
+    const ply=ui.ply ?? game.moves.length;
+    const fen=ply?game.moves[ply-1].fen:game.fen;
+    try {await navigator.clipboard.writeText(fen);toast('FEN copied');}
+    catch {modal('Position FEN','<textarea readonly aria-label="Position FEN">'+esc(fen)+'</textarea>');}
+  },
+  'simulate':simulationDialog,
+  'stop-job':()=>{if (state.job) {state.job.running=false;pause();save();render();}},
+  'resume-job':()=>{
+    if (state.job && state.job.index<state.job.pairs.length) {state.job.running=true;advanceJob();go('arena');}
+    else toast('This queue has finished.');
+  },
+  'new-event':eventModal,
+  'run-event':el=>{
+    const event=state.events.find(entry=>entry.id===el.dataset.id);
+    if (!event) return;
+    const pairs=event.pairings.filter(pair=>!state.games.some(game=>game.event===event.id && game.pairing===pair.id));
+    if (!pairs.length) return;
+    if (state.job?.event===event.id && state.job.index<state.job.pairs.length) {
+      state.job.running=true;advanceJob();go('arena');
+    } else beginJob(event.name,pairs,event.control,event.rated,event.id);
+  },
+  'import-pgn':()=>modal('Import a PGN','<form data-form="pgn"><label>Paste one completed or partial game<textarea name="text" required rows="6" spellcheck="false"></textarea></label>'+cancelFooter('Import replay')+'</form>'),
+  'backup':()=>download('chess-arena-backup.json',JSON.stringify(state,null,2),'application/json'),
+  'restore':()=>modal('Import a backup','<p class="dialog-desc">Importing replaces this browser’s workspace. Export a copy first if you want to keep it.</p><form data-form="restore"><label>Backup file<input name="file" type="file" accept="application/json,.json" required></label>'+cancelFooter('Replace workspace')+'</form>'),
+};
+document.addEventListener('click',event=>{
+  const target=event.target.closest('[data-action]');
+  if (!target || target.disabled) return;
+  actions[target.dataset.action]?.(target);
+});
+document.addEventListener('input',event=>{
+  const target=event.target;
+  if (target.matches('input[data-filter]')) {ui[target.dataset.filter]=target.value;render();return;}
+  const form=target.closest('form[data-form=player]');
+  if (!form) return;
+  if (target.type==='range') form.querySelector('[data-range="'+target.name+'"]').value=target.value;
+  if (!['file','range'].includes(target.type)) updatePreview(form);
+});
+document.addEventListener('change',async event=>{
+  const target=event.target;
+  if (target.matches('select[data-filter]')) {ui[target.dataset.filter]=target.value;render();}
+  if (target.matches('select[data-setting]')) {state[target.dataset.setting]=target.dataset.setting==='speed'?Number(target.value):target.value;save();render();}
+  if (target.type==='file' && target.name==='image') {
+    const form=target.closest('form');
+    try {form.previewImage=await resizeImage(target.files[0]);updatePreview(form);formError(form,'');}
+    catch (error) {form.previewImage='';formError(form,error.message);}
+  }
+});
+document.addEventListener('keydown',event=>{
+  if (event.key==='Escape' && ui.zoom && !dialog.open) {ui.zoom=false;render();return;}
+  const el=event.target.closest('.square-cell');
+  if (!el || !['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  const squares=[...el.closest('.board').querySelectorAll('.square-cell')];
+  const current=squares.indexOf(el);
+  const offset={ArrowUp:-8,ArrowDown:8,ArrowLeft:-1,ArrowRight:1}[event.key];
+  if ((event.key==='ArrowLeft'&&current%8===0)||(event.key==='ArrowRight'&&current%8===7)) return;
+  const next=squares[current+offset];
+  if (!next) return;
+  el.tabIndex=-1;next.tabIndex=0;
+  ui.focusSquare=next.dataset.square;
+  next.focus();
+});
+
+const formActions = {
+  match(form,data) {
+    const white=playerById(data.get('white')),black=playerById(data.get('black'));
+    if (!white||!black||white.id===black.id) throw Error('Select two different competitors.');
+    const fen=data.get('fen').trim()||DEFAULT_POSITION;
+    if (fen!==DEFAULT_POSITION&&data.has('rated')) throw Error('Uncheck Rated match to play from a custom FEN.');
+    const game=newGame(white,black,{control:data.get('control'),rated:data.has('rated'),fen});
+    if (state.job) state.job.running=false;
+    dialog.close();
+    swapGame(game,true,form.dataset.page);
+  },
+  async player(form,data) {
+    const name=data.get('name').trim();
+    if (!name) throw Error('Enter a player name.');
+    const existing=playerById(form.dataset.id);
+    if (state.players.some(entry=>entry.id!==existing?.id&&entry.name.toLowerCase()===name.toLowerCase()))
+      throw Error('That player name is already in use.');
+    const start=existing?.start ?? Number(data.get('start'));
+    if (!Number.isInteger(start)||start<100||start>5000) throw Error('Starting Elo must be between 100 and 5000.');
+    const upload=data.get('image');
+    const image=upload?.size ? await resizeImage(upload) : data.has('removeImage')?'':existing?.image||'';
+    const type=existing?.type||'bot';
+    const attrs=type==='bot'?Object.fromEntries(Object.keys(attributes).map(key=>[key,Number(data.get(key))])):null;
+    const style=type==='bot'?data.get('style'):'Human';
+    const changed=existing && (existing.style!==style||JSON.stringify(existing.attrs)!==JSON.stringify(attrs));
+    const id=existing?.id||uid();
+    const player={id,name,country:data.get('country'),color:data.get('color'),fixed:existing?.fixed||false,portrait:data.has('removeImage')?undefined:existing?.portrait,bio:data.get('bio').trim(),nickname:data.get('nickname').trim(),
+      start,image,type,style,attrs,version:existing?existing.version+Number(!!changed):1};
+    if (existing) state.players[state.players.indexOf(existing)]=player;
+    else state.players.push(player);
+    save();
+    if (dialog.open) dialog.close();
+    go('players/'+id);
+    toast(existing?'Player profile saved':'Player created');
+  },
+  simulation(form,data) {
+    const selection=data.getAll('bots');
+    const count=Number(data.get('count'));
+    if (selection.length<2) throw Error('Choose at least two bots.');
+    if (!Number.isInteger(count)||count<1||count>100) throw Error('Choose between 1 and 100 matches.');
+    const pairs=buildQueue(count,selection,data.get('method'));
+    dialog.close();
+    beginJob('Simulation queue',pairs,data.get('control'),data.has('rated'));
+  },
+  event(form,data) {
+    const selected=data.getAll('bots');
+    const name=data.get('name').trim();
+    if (selected.length<2||!name) throw Error('Enter a name and select at least two competitors.');
+    if (selected.length>24) throw Error('Choose up to 24 competitors.');
+    const format=data.get('format');
+    const event={id:uid(),name,format,players:selected,pairings:roundRobin(selected,format==='Double round robin'),
+      control:data.get('control'),rated:data.has('rated')};
+    state.events.push(event);
+    save();dialog.close();go('tournaments/'+event.id);
+  },
+  pgn(form,data) {
+    const text=data.get('text').trim();
+    if (!text||text.length>150000) throw Error('Paste one PGN of up to 150,000 characters.');
+    const imported=new Chess();
+    imported.loadPgn(text);
+    const history=imported.history({verbose:true});
+    if (!history.length) throw Error('No legal moves were found in the PGN.');
+    const tags=imported.getHeaders();
+    const white={id:uid(),name:(tags.White||'White').slice(0,48),country:'XX',color:randomColor(),start:1200,type:'human',version:1};
+    const black={...white,id:uid(),name:(tags.Black||'Black').slice(0,48),color:randomColor()};
+    const game=newGame(white,black,{fen:history[0].before,control:'unlimited',rated:false});
+    const board=new Chess(game.fen);
+    for (const move of history) {appendMove(game,board,move,null,0);game.moves.at(-1).eval=evaluate(board);}
+    const result=['0-1','1-0','1/2-1/2'].includes(tags.Result)?tags.Result:'*';
+    game.result=result;game.reason='Imported PGN';game.changes={};game.finished=new Date().toISOString();
+    state.games.push(game);save();dialog.close();go('history/'+game.id);
+  },
+  async restore(form,data) {
+    const file=data.get('file');
+    if (!file?.size||file.size>12_000_000) throw Error('Choose an Arena backup smaller than 12 MB.');
+    const backup=JSON.parse(await file.text());
+    if (!Array.isArray(backup.players)||!Array.isArray(backup.games)||!Array.isArray(backup.events)||!backup.live||
+        !['light','dark'].includes(backup.theme)||!['iris','sage','classic'].includes(backup.palette)) throw Error('This is not a Chess Arena backup.');
+    if (!backup.players.some(player=>player.id==='local') || !backup.players.every(player=>typeof player.id==='string' &&
+      typeof player.name==='string' && countryCodes.includes(player.country) && ['bot','human'].includes(player.type) && Number.isInteger(player.start)))
+      throw Error('This backup has invalid player records.');
+    const imported=loadGame(backup.live);
+    for (const game of backup.games) loadGame(game);
+    stopPending();
+    state=backup;rules=imported;
+    pauseGame(state.live,rules.turn());
+    if (state.job) state.job.running=false;
+    save();dialog.close();go('settings');toast('Workspace restored');
+  },
+};
+document.addEventListener('submit',async event=>{
+  const form=event.target;
+  if (!form.dataset.form) return;
+  event.preventDefault();
+  const submit=form.querySelector('[type=submit]');
+  if (submit?.disabled) return;
+  const data=new FormData(form);
+  if (submit) submit.disabled=true;
+  try { await formActions[form.dataset.form](form,data); }
+  catch (error) {formError(form,error.message);}
+  finally {if (submit) submit.disabled=false;}
+});
+window.addEventListener('pagehide',()=>{
+  if (!state.live.result && mode(state.live)) {
+    pauseGame(state.live,rules.turn());
+    if (state.job) state.job.running=false;
+    save();
+  }
+});
+render();
+if (!state.live.result && state.live.turnStarted!==null) {tick();scheduleAI();}
+else if (state.job?.running) advanceJob();

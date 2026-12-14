@@ -1,0 +1,324 @@
+import {icons} from './icons.js';
+import {Chess, attributes, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js';
+import {evaluate, gradeLabels} from './engine.js';
+import {portraitInfo} from './portraits.js';
+
+export const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+}[char]));
+export const symbol = name => '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[name] || icons.square)+'</svg>';
+export const asset = path => (globalThis.ARENA_ASSETS?.[path] || './assets/'+path);
+export const fmt = value => new Intl.NumberFormat('en-US').format(value);
+export const btn = (action, name, icon, cls = '', extra = '') => '<button type="button" class="button '+cls+'" data-action="'+action+'" '+extra+'>'+ (icon ? symbol(icon) : '') + esc(name)+'</button>';
+export const iconBtn = (action, name, icon, extra = '') => '<button type="button" class="icon-btn" data-action="'+action+'" aria-label="'+esc(name)+'" title="'+esc(name)+'" '+extra+'>'+symbol(icon)+'</button>';
+export const flag = code => !code || code === 'XX' ? '🌐' : Array.from(code).map(c => String.fromCodePoint(127397+c.charCodeAt(0))).join('');
+const displayNames = new Intl.DisplayNames(['en'],{type:'region'});
+export const countryName = code => !code || code === 'XX' ? 'International' : displayNames.of(code);
+const isoCodes = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
+export const countryCodes = ['XX', ...isoCodes.sort((a,b) => countryName(a).localeCompare(countryName(b)))];
+export const countryOptions = selected => countryCodes.map(code=>option(code,flag(code)+' '+countryName(code),selected)).join('');
+export const initials = name => name.trim().split(/\s+/).slice(0,2).map(word => Array.from(word)[0]).join('').toUpperCase().slice(0,3);
+export function avatar(player, classes = '') {
+  const color = /^#[0-9a-f]{6}$/i.test(player.color) ? player.color : '#754bec';
+  const image = /^data:image\/(?:png|webp|jpeg);base64,[a-z0-9+/=]+$/i.test(player.image || '') ? player.image : '';
+  const portrait = portraitInfo(player.portrait);
+  const provided = portrait ? '<span class="art" style="background-image:url(\''+asset(portrait.path)+'\');background-size:'+portrait.sizing+';background-position:'+portrait.position+'"></span>' : esc(initials(player.name));
+  return '<span class="avatar '+classes+'" aria-hidden="true" style="--avatar:'+color+'">'+(image ? '<img src="'+image+'" alt="">' : provided)+'</span>';
+}
+export const option = (value,label,selected) => '<option value="'+esc(value)+'"'+(value === selected?' selected':'')+'>'+esc(label)+'</option>';
+export const controlOptions = selected => Object.entries(presets).map(([id,[name,sec,inc]])=>option(id,name+(sec === null ? '' : ' · '+(sec>=60?sec/60+'m':sec+'s')+(inc?' + '+inc+'s':'')),selected)).join('');
+export const playerOptions = (players, selected) => players.map(player=>option(player.id,flag(player.country)+' '+player.name,selected)).join('');
+export const pageHead = (title,subtitle,action = '') => '<div class="page-head"><div><h1>'+esc(title)+'</h1><p>'+esc(subtitle)+'</p></div>'+action+'</div>';
+export const pill = (text,type = '') => '<span class="pill '+type+'">'+esc(text)+'</span>';
+export const empty = (icon,heading,description,button = '') => '<div class="empty">'+symbol(icon)+'<h3>'+esc(heading)+'</h3><p>'+esc(description)+'</p>'+button+'</div>';
+const repository = 'https://github.com/Buddyboy2007/chess-arena-play';
+
+const nav = [
+  ['Play & watch', [['home','Overview','house'],['play','Play','swords'],['arena','AI Arena','radio'],['history','Match history','archive']]],
+  ['Competition', [['players','Players','users'],['create','Create player','wand-sparkles'],['rankings','Rankings','chart-no-axes-column'],['tournaments','Tournaments','trophy'],['countries','Countries','globe']]]
+];
+export function shell(route, state, ui, view) {
+  const active = route.split('/')[0];
+  const heading = nav.flatMap(group => group[1]).find(section=>section[0]===active)?.[1] || 'Settings';
+  const navLink = ([page,label,icon]) => '<a class="nav-link '+(page===active?'active':'')+'" href="#'+page+'" title="'+label+'" '+(page===active?'aria-current="page"':'')+'>'+symbol(icon)+'<span class="nav-label">'+label+'</span></a>';
+  return '<div class="layout '+(ui.compact?'compact ':'')+(ui.mobile?'mobile-open':'')+'">'+
+    '<aside class="sidebar"><a class="brand" href="#home"><span class="brand-mark"><img src="'+asset('crown.png')+'" alt=""></span><span class="brand-name">Chess Arena</span></a>'+
+    nav.map(([title,links])=>'<div class="nav-group"><div class="nav-caption">'+title+'</div>'+links.map(navLink).join('')+'</div>').join('')+
+    '<div class="sidebar-end">'+navLink(['settings','Settings','settings'])+'<div class="sidebar-foot"><span class="status-dot"></span><span>Local workspace</span></div></div></aside>'+
+    '<div class="content"><header class="topbar"><div class="topgroup">'+iconBtn('sidebar','Toggle navigation','panel-left','aria-expanded="'+(!ui.compact || ui.mobile)+'"')+'<span class="topdiv"></span><span class="crumb">'+heading+'</span></div>'+
+    '<div class="topgroup right"><a class="icon-btn" href="'+repository+'" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository" title="GitHub repository">'+symbol('github')+'</a>'+
+    iconBtn('theme',state.theme==='light'?'Switch to dark theme':'Switch to light theme',state.theme==='light'?'moon':'sun')+'<span class="topdiv"></span><a href="#settings" aria-label="Local workspace settings" title="Local workspace settings">'+avatar(state.players.find(player=>player.id==='local'),'tiny')+'</a></div></header>'+
+    '<main id="main" tabindex="-1">'+view+'</main></div></div>';
+}
+function shownGame(game, ui) {
+  const ply = Math.max(0,Math.min(game.moves.length,ui.ply ?? game.moves.length));
+  const pos = ply ? game.moves[ply-1].fen : game.fen;
+  const board = new Chess(pos);
+  return {board,ply,move:game.moves[ply-1],score:(game.moves[ply-1]?.eval ?? evaluate(board))/100};
+}
+export const scoreText = number => (number > .005 ? '+' : '')+(Math.abs(number) < .005 ? 0 : number).toFixed(2);
+const evalPercent = number => Math.max(7,Math.min(93,50+number*7));
+
+const names = {p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
+function boardView(game, ui, display, palette) {
+  const {board,move,score} = display;
+  const files = ui.flip ? 'hgfedcba' : 'abcdefgh';
+  const ranks = ui.flip ? '12345678' : '87654321';
+  const destinations = new Set(ui.selected ? board.moves({square:ui.selected,verbose:true}).map(m=>m.to) : []);
+  const cells = [];
+  for (const [y,rank] of [...ranks].entries()) {
+    for (const [x,file] of [...files].entries()) {
+      const square = file+rank;
+      const piece = board.get(square);
+      const cls = ['square-cell'];
+      if ((x+y)%2) cls.push('dark');
+      if (piece) cls.push('occupied');
+      if (move && (move.from===square || move.to===square)) cls.push('last');
+      if (destinations.has(square)) cls.push('legal');
+      if (piece?.type==='k' && piece?.color===board.turn() && board.isCheck()) cls.push('check');
+      const label = square+(piece?' '+(piece.color==='w'?'White':'Black')+' '+names[piece.type]:'');
+      const marker = move?.to===square && move.grade ? gradeTag(move.grade,true) : '';
+      cells.push('<button type="button" data-action="square" data-square="'+square+'" class="'+cls.join(' ')+'" aria-label="'+label+'" aria-pressed="'+(ui.selected===square)+'" tabindex="'+((ui.focusSquare || 'e2')===square?'0':'-1')+'">'+
+        (piece?'<img src="'+asset('pieces/'+piece.color+piece.type.toUpperCase()+'.png')+'" alt="" draggable="false">':'')+
+        marker+(x===0?'<b class="coord-rank">'+rank+'</b>':'')+(y===7?'<b class="coord-file">'+file+'</b>':'')+'</button>');
+    }
+  }
+  return '<div class="board-area"><div class="eval-rail" role="img" aria-label="White evaluation '+scoreText(score)+'"><span style="height:'+evalPercent(score)+'%"></span><b>'+scoreText(score)+'</b></div>'+
+    '<div class="board" role="group" aria-label="Chess board" data-palette="'+palette+'">'+cells.join('')+'</div></div>';
+}
+export function clockText(time) {
+  if (time === null) return '∞';
+  const seconds = Math.ceil(time/1000);
+  return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+}
+function seatBar(state, game, color, board, bottom = false) {
+  const player = color==='w' ? game.white : game.black;
+  const rating = game.changes?.[player.id]?.before ?? ratingStats(state,player,game.control,poolFor(game)).rating;
+  const turn = !game.result && board.turn()===color;
+  const time = turn ? remaining(game,color) : game.clocks[color];
+  return '<div class="player-bar '+(bottom?'bottom':'')+'">'+avatar(player)+'<div class="player-copy"><strong>'+
+    '<span class="name">'+esc(player.name)+'</span><span class="flag" title="'+esc(countryName(player.country))+'">'+flag(player.country)+'</span></strong>'+
+    '<div class="player-meta">'+(player.type==='bot'?'Arena bot':'Human')+' <span aria-hidden="true">·</span> '+fmt(rating)+' Elo'+(player.fixed?' · Fixed':'')+'</div></div>'+
+    '<time data-clock="'+color+'" class="clock '+(turn?'active ':'')+(time!==null&&time<15000?'low':'')+'">'+clockText(time)+'</time></div>';
+}
+function gradeTag(grade, compact = false) {
+  if (!gradeLabels[grade]) return '';
+  const [label, glyph] = gradeLabels[grade];
+  return '<span class="grade '+grade+'" title="'+label+'" aria-label="'+label+'">'+esc(glyph)+(compact?'':' '+label)+'</span>';
+}
+function moveRows(game, ply) {
+  if (!game.moves.length) return '<p class="move-empty">Moves will appear here once the game starts.</p>';
+  const rows = [];
+  let row;
+  let number = Number(game.fen.split(' ')[5]);
+  for (const [index,move] of game.moves.entries()) {
+    if (move.color === 'w' || !row) {
+      row = [number,'',''];
+      rows.push(row);
+    }
+    row[move.color==='w'?1:2] = '<button type="button" data-action="seek" data-ply="'+(index+1)+'" class="'+(index+1===ply?'current':'')+'">'+esc(move.san)+gradeTag(move.grade,true)+'</button>';
+    if (move.color==='b') number++;
+  }
+  return rows.map(([turn,w,b])=>'<div class="move-row"><span>'+turn+'.</span><span>'+w+'</span><span>'+b+'</span></div>').join('');
+}
+export function ratingGraph(points, id, label) {
+  return '<canvas class="graph" id="'+id+'" data-points="'+esc(JSON.stringify(points))+'" role="img" aria-label="'+esc(label)+'"></canvas>';
+}
+function matchDetails(game, ui, display, currentBoard, readOnly) {
+  const {ply,score} = display;
+  const [opening,eco] = openingFor(game,ply);
+  const tabs = ['Moves','Analysis','Details'];
+  const latest = game.moves.length;
+  const result = game.result;
+  const isBots = [game.white,game.black].every(player=>player.type==='bot');
+  const enabled = game.turnStarted!==null;
+  const delta = player => {
+    const change = game.changes?.[player.id];
+    return change ? esc(player.name)+' '+(change.after-change.before>=0?'+':'')+(change.after-change.before) : '';
+  };
+  const changes = [delta(game.white),delta(game.black)].filter(Boolean).join(' · ');
+  const latestMove = game.moves[ply-1];
+  const moveQuality = latestMove?.grade ?
+    '<div class="review-strip" aria-live="polite"><div>'+gradeTag(latestMove.grade)+' <strong>'+esc(latestMove.san)+'</strong></div><span>'+esc(gradeLabels[latestMove.grade][2])+'</span></div>' :
+    '<div class="review-strip idle">Move grades appear here as you play.</div>';
+  const footer = result ? '<p class="note"><strong>'+esc(result)+' · '+esc(game.reason)+'</strong>'+(changes?'<br>'+changes+' Elo':'')+'</p>' :
+    readOnly ? '' : isBots ? '<div class="match-actions">'+btn('run',enabled?'Pause match':'Run match',enabled?'pause':'play','primary')+
+      btn('step','', 'skip-forward','btn-square','aria-label="Play one AI move" title="Play one AI move"')+'</div>' :
+    '<div class="match-actions">'+(claimable(currentBoard)?btn('draw-claim','Claim draw',null,'soft'):'')+btn('draw-offer','Offer draw',null,'')+
+      btn('resign','Resign','flag','danger')+'</div>';
+  let tabBody = '';
+  if (ui.tab==='Moves') tabBody =
+    '<div class="opening-box">'+symbol('layers-3')+'<div><strong>'+esc(opening)+'</strong><small>Opening</small></div>'+(eco?pill(eco):'')+'</div>'+
+    '<div class="move-head"><span>#</span><span>White</span><span>Black</span></div><div class="move-list">'+moveRows(game,ply)+'</div>';
+  if (ui.tab==='Analysis') {
+    const points = [evaluate(new Chess(game.fen))/100,...game.moves.map(move=>(move.eval ?? evaluate(new Chess(move.fen)))/100)].slice(0,ply+1);
+    tabBody = '<div class="opening-box">'+symbol('activity')+'<div><strong>Position evaluation</strong><small>White’s perspective · '+scoreText(score)+'</small></div></div>'+
+      '<div style="margin-top:11px">'+ratingGraph(points,'move-chart','Evaluation by half-move')+'</div>'+
+      '<p class="note">Estimated from material, piece placement, pawn structure, and king safety.</p>'+
+      '<div class="match-actions">'+btn('suggest','Find a candidate move','target','soft')+'</div><p id="suggestion" class="note" aria-live="polite">'+esc(ui.suggestion || '')+'</p>';
+  }
+  if (ui.tab==='Details') tabBody =
+    '<dl class="detail-list"><div><dt>Time control</dt><dd>'+presets[game.control][0]+'</dd></div><div><dt>Rating</dt><dd>'+(game.white.fixed&&game.black.fixed?'Fixed Elo':game.rated?'Rated · local':'Casual')+'</dd></div>'+
+    '<div><dt>White configuration</dt><dd>'+esc(game.white.type==='bot'?game.white.style+' · v'+game.white.version:'Human')+'</dd></div>'+
+    '<div><dt>Black configuration</dt><dd>'+esc(game.black.type==='bot'?game.black.style+' · v'+game.black.version:'Human')+'</dd></div></dl>'+
+    '<div class="match-actions">'+btn('pgn','Download PGN','download','soft')+btn('fen','Copy FEN',null)+'</div>';
+  return '<section class="card"><div class="panel-title"><h2>'+symbol('list')+' Match room</h2>'+pill(readOnly?'Replay':game.white.fixed&&game.black.fixed?'Fixed Elo':game.rated?'Rated match':'Casual match','violet')+'</div>'+
+    '<div class="tabs" role="tablist" aria-label="Match information">'+tabs.map(tab=>'<button type="button" role="tab" aria-selected="'+(ui.tab===tab)+'" aria-controls="match-tabpanel" data-action="tab" data-tab="'+tab+'">'+tab+'</button>').join('')+'</div>'+
+    '<div class="match-panel"><div role="tabpanel" id="match-tabpanel">'+tabBody+'</div>'+moveQuality+
+    '<div class="replay">'+iconBtn('first','Starting position','skip-back',ply?'':'disabled')+iconBtn('back','Previous move','chevron-left',ply?'':'disabled')+
+    iconBtn('autoplay',ui.replay?'Pause replay':'Play move replay',ui.replay?'pause':'play',latest?'':'disabled')+
+    iconBtn('forward','Next move','chevron-right',ply<latest?'':'disabled')+iconBtn('last','Latest position','skip-forward',ply<latest?'':'disabled')+'</div>'+
+    '<div class="eval-summary"><strong>'+scoreText(score)+'</strong><div class="evaluation-line"><span style="width:'+evalPercent(score)+'%"></span></div><span>'+(Math.abs(score)<.12?'Equal position':score>0?'White edge':'Black edge')+'</span></div>'+footer+'</div></section>';
+}
+const listRank = (state, control, kind, country, pool, sort) => state.players
+  .filter(player=>(!kind||player.type===kind)&&(!country||player.country===country))
+  .map(player=>({player,stat:ratingStats(state,player,control,pool)}))
+  .sort((a,b)=>(b.stat[sort] || 0)-(a.stat[sort] || 0) || b.stat.rating-a.stat.rating || a.player.name.localeCompare(b.player.name));
+function miniRank(state, control) {
+  const data = listRank(state,control,'bot','', 'bot-bot','rating').slice(0,3);
+  return '<section class="card quick-card"><div class="quick-head"><h3>'+symbol('trophy')+' Arena standings</h3><a class="text-button" href="#rankings">View rankings</a></div>'+
+    data.map(({player,stat},index)=>'<a class="mini-player" href="#players/'+esc(player.id)+'"><span class="rank-no">'+(index+1)+'</span>'+avatar(player,'tiny')+'<strong>'+esc(player.name)+'</strong><span class="flag" title="'+esc(countryName(player.country))+'">'+flag(player.country)+'</span><span class="rating">'+fmt(stat.rating)+'</span>'+pill(tier(stat.rating),'violet')+'</a>').join('')+'</section>';
+}
+function jump(title,desc,icon,action) {
+  return '<button type="button" class="card jump" data-action="'+action+'"><span class="tile-icon">'+symbol(icon)+'</span><span><strong>'+title+'</strong><span class="sub">'+desc+'</span></span></button>';
+}
+export function matchPage(state, ui, game, rules, page) {
+  const readOnly = page==='history';
+  const display = shownGame(game,ui);
+  const running = game.turnStarted!==null && !game.result;
+  const isBots = game.white.type==='bot' && game.black.type==='bot';
+  const title = readOnly?game.white.name+' vs. '+game.black.name:page==='play'?'Play chess':'AI Arena';
+  const subtitle = readOnly?'Replay every move and review the position.':page==='play'?'Play locally with a friend or face an Arena bot.':'Watch your chess bots compete in real time.';
+  const topAction = readOnly?btn('pgn','Download PGN','download','soft'):btn(page==='play'?'new-play':'new-match','New match','plus','primary');
+  const status = game.result?'Completed':running?'In progress':game.moves.length?'Paused':'Ready';
+  return pageHead(title,subtitle,topAction)+'<div class="match-grid"><section class="card board-card '+(ui.zoom?'zoomed':'')+'">'+
+    '<div class="board-meta"><strong>'+symbol(isBots?'swords':'user')+' '+(isBots?'AI vs AI':game.white.type===game.black.type?'Local two-player':'Human vs AI')+'</strong><div>'+
+    (running?'<span class="pill live"><span class="status-dot"></span>Live</span>':pill(status))+
+    pill(presets[game.control][0]+(presets[game.control][1]===null?'':' '+(presets[game.control][1]<60?presets[game.control][1]+'s':presets[game.control][1]/60+'+'+presets[game.control][2])))+
+    '</div></div>'+seatBar(state,game,ui.flip?'w':'b',rules)+boardView(game,ui,display,state.palette)+seatBar(state,game,ui.flip?'b':'w',rules,true)+
+    '<div class="board-foot"><span>'+(game.result ? esc(game.reason) : (rules.turn()==='w'?'White':'Black')+' to move')+(ui.ply!==null&&display.ply<game.moves.length?' · Replay':'')+'</span><div>'+
+    iconBtn('flip','Flip board','shuffle')+iconBtn('palette','Change board colors','sliders-horizontal')+iconBtn('fullscreen',ui.zoom?'Exit enlarged board':'Enlarge board',ui.zoom?'x':'expand')+'</div></div></section>'+
+    '<div class="side-stack">'+matchDetails(game,ui,display,rules,readOnly)+(readOnly?'':state.job?.running?simulationCard(state):miniRank(state,game.control))+'</div></div>'+
+    (readOnly?'':'<div class="dashboard-row">'+jump('Simulation queue','Run a series of AI matches','zap','simulate')+jump('Create a player','Design an AI personality','wand-sparkles','go-create')+jump('Match history','Replay completed games','archive','go-history')+'</div>');
+}
+function simulationCard(state) {
+  const job = state.job;
+  const total = job.pairs.length;
+  return '<section class="card quick-card simulation-info"><div class="quick-head"><h3>'+symbol('zap')+' '+esc(job.name)+'</h3>'+pill(job.running?'Running':'Paused',job.running?'live':'')+'</div>'+
+    '<p class="muted">'+job.index+' of '+total+' matches completed</p><progress value="'+job.index+'" max="'+total+'"></progress>'+
+    btn(job.running?'stop-job':'resume-job',job.running?'Pause queue':'Resume queue',job.running?'pause':'play','soft')+'</section>';
+}
+export function homePage(state) {
+  return pageHead('Chess Arena','Play, customize your competitors, and watch the standings change.',btn('go-arena','Enter AI Arena','radio','primary'))+
+    '<section class="card section-card"><h2>Your workspace</h2><div class="stat-set"><div>Competitors<strong>'+state.players.length+'</strong></div><div>Completed matches<strong>'+state.games.length+'</strong></div><div>Countries represented<strong>'+new Set(state.players.filter(p=>p.country!=='XX').map(p=>p.country)).size+'</strong></div><div>Tournaments<strong>'+state.events.length+'</strong></div></div></section>'+
+    '<div class="dashboard-row">'+jump('Play chess','Start a local match','swords','new-play')+jump('Create a player','Design an AI personality','wand-sparkles','go-create')+jump('Simulation queue','Run a series of AI matches','zap','simulate')+'</div>'+
+    '<div style="margin-top:17px" class="side-stack">'+(state.job?simulationCard(state):'')+miniRank(state,'rapid')+'</div>';
+}
+export function playersPage(state, ui) {
+  const q = ui.playerSearch.trim().toLowerCase();
+  const players = state.players.filter(player=>[player.name,countryName(player.country),player.style].join(' ').toLowerCase().includes(q));
+  return pageHead('Players','Browse the competitors in your Arena.',btn('go-create','Create player','plus','primary'))+
+    '<div class="filters"><input data-filter="playerSearch" type="search" aria-label="Search players" placeholder="Search name, country or style" value="'+esc(ui.playerSearch)+'"></div>'+
+    (players.length?'<div class="grid-cards">'+players.map(player=>{
+      const stat = ratingStats(state,player,'rapid',player.type==='bot'?'bot-bot':'human-human');
+      return '<a href="#players/'+esc(player.id)+'" class="card person-card"><div class="player-bar">'+avatar(player,'big')+'<div class="player-copy"><strong>'+esc(player.name)+'</strong><div class="player-meta">'+flag(player.country)+' '+esc(countryName(player.country))+' · '+fmt(stat.rating)+' Elo</div></div></div><p>'+esc(player.bio || player.style)+'</p><div>'+pill(player.fixed?'Fixed Elo':'Rapid pool','violet')+' '+pill(tier(stat.rating))+'</div></a>';
+    }).join('')+'</div>':empty('search','No matching players','Try another name, country, or style.'));
+}
+export function profilePage(state,player) {
+  const stat = ratingStats(state,player,'rapid',player.type==='bot'?'bot-bot':'human-human');
+  const recent = state.games.filter(game=>game.white.id===player.id||game.black.id===player.id).slice(-6).reverse();
+  return pageHead(player.name,flag(player.country)+' '+countryName(player.country)+' · '+(player.type==='bot'?'Arena bot':'Human'),btn('edit-player','Edit profile','settings','soft','data-id="'+esc(player.id)+'"'))+
+    '<section class="card section-card"><div class="profile-line">'+avatar(player,'big')+'<div><h2>'+esc(player.nickname || player.name)+'</h2><p>'+esc(player.bio || player.style)+'</p></div>'+pill(tier(stat.rating),'violet')+'</div>'+
+    '<div class="stat-set"><div>Rapid Elo<strong>'+fmt(stat.rating)+'</strong></div><div>Peak Rapid Elo<strong>'+fmt(stat.peak)+'</strong></div><div>Rapid wins<strong>'+stat.wins+'</strong></div><div>Rapid games<strong>'+stat.games+'</strong></div></div><p class="note">'+(player.fixed?'Fixed Elo · ':stat.rated<10?'Provisional rating · ':'')+stat.draws+' draws · '+stat.losses+' losses in this pool'+(player.type==='bot'?' · Configuration v'+player.version:'')+'</p></section>'+
+    '<section class="card section-card"><h2>Rapid rating history</h2>'+ratingGraph([player.start,...stat.progress],'rating-chart','Rapid rating changes')+'</section>'+
+    '<section class="card section-card"><h2>Recent matches</h2>'+(recent.length?historyRows(recent):empty('archive','No games yet','Completed matches for this player will appear here.'))+'</section>';
+}
+export function creatorForm(player = null) {
+  const fields = player || {name:'',nickname:'',country:'XX',start:1200,style:'Balanced',bio:'',color:'#754bec',attrs:{}};
+  const sliders = Object.entries(attributes).map(([id,title])=>'<label><span class="range-label">'+title+'<output data-range="'+id+'">'+(fields.attrs?.[id] ?? 55)+'</output></span><input type="range" min="0" max="100" name="'+id+'" value="'+(fields.attrs?.[id] ?? 55)+'"></label>').join('');
+  return '<form data-form="player" data-id="'+esc(player?.id || '')+'">'+
+    '<div class="form-row"><label>Player name<input name="name" required maxlength="40" value="'+esc(fields.name)+'" autocomplete="off"></label><label>Nickname <span class="small muted">Optional</span><input name="nickname" maxlength="30" value="'+esc(fields.nickname || '')+'"></label></div>'+
+    '<div class="form-row"><label>Country<select name="country">'+countryOptions(fields.country)+'</select></label>'+
+    '<label>Starting Elo<input name="start" type="number" min="100" max="5000" value="'+fields.start+'" required '+(player?'readonly':'')+'></label></div>'+
+    '<div class="form-row"><label>Frame color<div class="color-picker"><input name="color" aria-label="Frame color" type="color" value="'+esc(fields.color)+'">'+btn('random-color','Random','shuffle')+'</div></label>'+
+    '<label>Your profile image <span class="small muted">Optional</span><input name="image" type="file" accept="image/png,image/jpeg,image/webp">'+(player?.image?'<span class="check-row"><input type="checkbox" name="removeImage"> Remove current image</span>':Number.isInteger(player?.portrait)?'<span class="check-row"><input type="checkbox" name="removeImage"> Remove roster image</span>':'')+'</label></div>'+
+    '<label>Biography<textarea name="bio" maxlength="450">'+esc(fields.bio || '')+'</textarea></label>'+
+    (player?.type==='human'?'':'<label>Playstyle<select name="style">'+styles.map(style=>option(style,style,fields.style)).join('')+'</select></label>'+
+      '<h3>Playing attributes</h3><div class="slider-grid">'+sliders+'</div>')+
+    '<p class="form-error" role="alert"></p><div class="form-actions"><button type="submit" class="button primary">'+(player?'Save profile':'Create player')+'</button></div></form>';
+}
+export function creatorPage() {
+  return pageHead('Create a player','Give an Arena bot its own identity and playing style.')+
+    '<div class="profile-edit-grid"><section class="card section-card">'+creatorForm()+'</section><aside class="card section-card"><h2>Profile preview</h2>'+
+    '<div id="profile-preview" class="profile-line"></div><p>Choose a frame color and optionally upload an image. Each match saves the bot configuration used for that game.</p></aside></div>';
+}
+function table(rows, columns) {
+  return '<div class="card table-wrap"><table><thead><tr>'+columns.map(value=>'<th scope="col">'+value+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
+}
+export function rankingsPage(state,ui) {
+  const q = ui.rankSearch.trim().toLowerCase();
+  const rows = listRank(state,ui.control,ui.kind,ui.rankCountry,ui.pool,ui.sort).filter(({player})=>player.name.toLowerCase().includes(q));
+  const actions = '<div class="filters"><input data-filter="rankSearch" type="search" placeholder="Search competitors" aria-label="Search competitors" value="'+esc(ui.rankSearch)+'">'+
+    '<select data-filter="control" aria-label="Time control">'+controlOptions(ui.control)+'</select>'+
+    '<select data-filter="kind" aria-label="Competitor type">'+[['','All competitors'],['bot','Arena bots'],['human','Humans']].map(a=>option(...a,ui.kind)).join('')+'</select>'+
+    '<select data-filter="pool" aria-label="Rating pool">'+[['bot-bot','AI vs AI pool'],['bot-human','Human vs AI pool'],['human-human','Human vs human pool']].map(a=>option(...a,ui.pool)).join('')+'</select>'+
+    '<select data-filter="rankCountry" aria-label="Country">'+option('','All countries',ui.rankCountry)+countryOptions(ui.rankCountry)+'</select>'+
+    '<select data-filter="sort" aria-label="Sort rankings">'+[['rating','Current Elo'],['peak','Peak Elo'],['games','Most games'],['wins','Most wins']].map(a=>option(...a,ui.sort)).join('')+'</select></div>';
+  return pageHead('Rankings','Compare local competitors across rating pools and time controls.')+actions+
+    (rows.length?table(rows.map(({player,stat},index)=>'<tr><td>'+fmt(index+1)+'</td><td><a class="table-player" href="#players/'+esc(player.id)+'">'+avatar(player,'tiny')+esc(player.name)+'</a></td>'+
+      '<td>'+flag(player.country)+' '+esc(countryName(player.country))+'</td><td><strong>'+fmt(stat.rating)+'</strong>'+(player.fixed?' <span class="small muted" title="Fixed Elo">Fixed</span>':stat.rated<10?' <span class="small muted" title="Provisional rating">P</span>':'')+'</td><td>'+pill(tier(stat.rating),'violet')+'</td><td>'+stat.wins+'–'+stat.draws+'–'+stat.losses+'</td></tr>'),['Rank','Player','Country','Elo','Tier','W–D–L']):empty('search','No matching competitors','Choose different filters or clear the search.'));
+}
+export function countriesPage(state,ui,code) {
+  if (code) {
+    const rows = listRank(state,'rapid','',''+code,'bot-bot','rating');
+    const established = rows.filter(row=>row.stat.rated>=10).slice(0,10);
+    return pageHead(flag(code)+' '+countryName(code),'National standings in the Rapid AI pool.')+
+      '<section class="card section-card"><div class="stat-set"><div>Competitors<strong>'+rows.length+'</strong></div><div>Established<strong>'+established.length+'</strong></div><div>National Elo<strong>'+
+      (established.length>=3?fmt(Math.round(established.reduce((sum,{stat})=>sum+stat.rating,0)/established.length)):'—')+'</strong></div></div>'+
+      '<p class="note">National Elo uses up to 10 established competitors and requires at least three.</p></section>'+
+      (rows.length?table(rows.map(({player,stat},i)=>'<tr><td>'+(i+1)+'</td><td><a class="table-player" href="#players/'+esc(player.id)+'">'+avatar(player,'tiny')+esc(player.name)+'</a></td><td>'+fmt(stat.rating)+'</td><td>'+stat.games+'</td></tr>'),['Rank','Player','Elo','Games']):empty('globe','No competitors yet','Create a player to represent this country.'));
+  }
+  const codes = [...new Set(state.players.map(player=>player.country))].filter(code=>countryName(code).toLowerCase().includes(ui.countrySearch.toLowerCase()));
+  return pageHead('Countries','Explore the national rosters represented in your Arena.')+
+    '<div class="filters"><input data-filter="countrySearch" type="search" placeholder="Search represented countries" aria-label="Search countries" value="'+esc(ui.countrySearch)+'"></div><div class="grid-cards">'+
+    codes.map(code=>'<a class="card person-card" href="#countries/'+code+'"><div class="player-bar"><span class="avatar big" style="--avatar:#7463a8;font-size:28px">'+flag(code)+'</span><div><h3>'+esc(countryName(code))+'</h3><p class="note">'+state.players.filter(player=>player.country===code).length+' competitors</p></div></div></a>').join('')+'</div>';
+}
+function historyRows(games) {
+  return games.map(game=>'<div class="result-line"><a class="table-player" href="#history/'+esc(game.id)+'">'+avatar(game.white,'tiny')+' '+esc(game.white.name)+' vs. '+esc(game.black.name)+'</a>'+pill(game.result,'violet')+
+    '<span class="small muted">'+esc(game.reason)+'</span><span class="small muted">'+esc(game.date.slice(0,10))+'</span></div>').join('');
+}
+export function historyPage(state, ui) {
+  const query = ui.historySearch.trim().toLowerCase();
+  const rows = state.games.filter(game=>[game.white.name,game.black.name,game.reason].join(' ').toLowerCase().includes(query)).slice().reverse();
+  return pageHead('Match history','Review completed games, results, and rating changes.',btn('import-pgn','Import PGN','upload','soft'))+
+    '<div class="filters"><input data-filter="historySearch" type="search" placeholder="Find a match" aria-label="Search match history" value="'+esc(ui.historySearch)+'"></div><section class="card">'+
+    (rows.length?historyRows(rows):empty('archive',state.games.length?'No matching games':'No games in your archive',state.games.length?'Try a different search.':'Finish a game or import a PGN to start your match archive.',state.games.length?'':btn('go-arena','Open AI Arena','radio','primary')))+'</section>';
+}
+export function tournamentsPage(state, event) {
+  if (!event) return pageHead('Tournaments','Create local AI events and track pairings and standings.',btn('new-event','New tournament','plus','primary'))+
+    (state.events.length?'<div class="grid-cards">'+state.events.map(item=>'<a class="card person-card" href="#tournaments/'+esc(item.id)+'"><h3>'+esc(item.name)+'</h3><p style="margin-top:7px">'+esc(item.format)+' · '+item.players.length+' competitors</p>'+
+      pill(state.games.filter(game=>game.event===item.id).length+' / '+item.pairings.length+' matches','violet')+'</a>').join('')+'</div>':'<section class="card">'+empty('trophy','No tournaments yet','Pick your competitors and start a round-robin event.',btn('new-event','Create a tournament','plus','soft'))+'</section>');
+  const results = state.games.filter(game=>game.event===event.id);
+  const standings = event.players.map(id=>{
+    const player = state.players.find(entry=>entry.id===id);
+    const games = results.filter(game=>game.white.id===id||game.black.id===id);
+    return {player,games:games.length,points:games.reduce((sum,game)=>sum+scoreOf(game.result,game.white.id===id?'w':'b'),0)};
+  }).sort((a,b)=>b.points-a.points||a.player.name.localeCompare(b.player.name));
+  const remaining = event.pairings.filter(pair=>!results.some(game=>game.pairing===pair.id));
+  return pageHead(event.name,event.format+' · '+results.length+' of '+event.pairings.length+' matches completed',remaining.length?btn('run-event','Run remaining games','play','primary','data-id="'+esc(event.id)+'"'):'')+
+    '<section class="card section-card"><h2>Standings</h2>'+table(standings.map((entry,index)=>'<tr><td>'+(index+1)+'</td><td><a class="table-player" href="#players/'+esc(entry.player.id)+'">'+avatar(entry.player,'tiny')+esc(entry.player.name)+'</a></td><td>'+entry.games+'</td><td>'+entry.points+'</td></tr>'),['Rank','Player','Played','Points'])+'</section>'+
+    '<section class="card section-card"><h2>Pairings</h2>'+table(event.pairings.map(pair=>{
+      const game = results.find(entry=>entry.pairing===pair.id);
+      return '<tr><td>'+pair.round+'</td><td>'+esc(state.players.find(player=>player.id===pair.white).name)+'</td><td>'+esc(state.players.find(player=>player.id===pair.black).name)+'</td><td>'+(game?'<a class="text-button" href="#history/'+esc(game.id)+'">'+esc(game.result)+'</a>':'Pending')+'</td></tr>';
+    }),['Round','White','Black','Result'])+'</section>';
+}
+export function settingsPage(state) {
+  return pageHead('Settings','Customize your board and manage this workspace.')+
+    '<section class="card section-card"><h2>Appearance</h2><div class="filters"><label>Theme<select data-setting="theme">'+option('light','Light',state.theme)+option('dark','Dark',state.theme)+'</select></label>'+
+    '<label>Board colors<select data-setting="palette">'+[['iris','Iris'],['sage','Sage'],['classic','Walnut']].map(a=>option(...a,state.palette)).join('')+'</select></label>'+
+    '<label>AI spectator speed<select data-setting="speed">'+[[650,'Standard'],[260,'Fast'],[40,'Turbo']].map(a=>option(String(a[0]),a[1],String(state.speed))).join('')+'</select></label></div></section>'+
+    (state.job?'<div style="margin-top:16px">'+simulationCard(state)+'</div>':'')+
+    '<section class="card section-card"><h2>Workspace data</h2><p>Players, game archives, and tournament results are stored in this browser. Export a backup to move them to another device.</p><div class="match-actions">'+btn('backup','Export backup','download','soft')+btn('restore','Import backup','upload')+'</div></section>'+
+    '<section class="card section-card"><h2>Source code</h2><p>Open the project repository for the source files and hosting instructions.</p><a class="button" style="margin-top:9px" href="'+repository+'" target="_blank" rel="noopener noreferrer">'+symbol('github')+' GitHub repository</a></section>';
+}
+export {repository};
