@@ -4,7 +4,7 @@ import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
   shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js';
 import { newGame } from './core.js';
-import {boardPalettes,currentPalette} from './board-theme.js';
+import {boardPalettes,applyForestRelease} from './board-theme.js';
 import { armBoardAudio, playBoardSound } from './board-audio.js';
 import {createWatchRoom} from './watch.js';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js';
@@ -44,14 +44,14 @@ function restoreState() {
         const known = new Set(saved.players.map(player=>player.id));
         saved.players.unshift(...withRandomFrames(starterPlayers).filter(player=>!known.has(player.id)));
         if (saved.live.id==='arena-demo' && saved.live.white.id!=='lancero') saved.live=initialState().live;
-        saved.palette=currentPalette(saved.palette);
         return saved;
       }
     }
   } catch {}
   return initialState();
 }
-state = restoreState();
+const forestLink = new URLSearchParams(location.search).get('board')==='forest';
+state = applyForestRelease(restoreState(),forestLink);
 rules = loadGame(state.live);
 function save() {
   try {
@@ -893,7 +893,7 @@ const formActions = {
     const imported=loadGame(backup.live);
     for (const game of backup.games) loadGame(game);
     stopPending();
-    state=backup;state.palette=currentPalette(backup.palette);rules=imported;
+    state=applyForestRelease(backup,forestLink);rules=imported;
     pauseGame(state.live,rules.turn());
     if (state.job) state.job.running=false;
     save();dialog.close();go('settings');toast('Workspace restored');
