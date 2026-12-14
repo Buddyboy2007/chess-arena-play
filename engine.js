@@ -117,7 +117,7 @@ export function chooseMove(fen, player, elapsedPly = 0, timeLeft = null) {
     entry.rank = entry.score+entry.preference+Math.random()*Math.max(0,variation);
   });
   rated.sort((a,b) => b.rank-a.rank);
-  const slipChance = (.39*(1-strength))*(1-config.resistance/125);
+  const slipChance = (.39*(1-strength))*(1-config.consistency/125);
   const choice = rated[0].score >= 90000 || Math.random() >= slipChance
     ? rated[0] : rated[Math.min(rated.length-1,Math.floor(1+Math.random()*5))];
   const {from,to,promotion} = choice.move;

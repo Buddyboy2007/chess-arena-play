@@ -1,16 +1,19 @@
-import { Chess, DEFAULT_POSITION, colors, attributes, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
+import { Chess, DEFAULT_POSITION, colors, defaultAttributes, simpleAttributes, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
   terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite } from './core.js';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage } from './views.js';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js';
 import { newGame } from './core.js';
 import { armBoardAudio, playBoardSound } from './board-audio.js';
+import {createWatchRoom} from './watch.js';
+import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js';
 
 const root = document.querySelector('#shell');
 const dialog = document.querySelector('#dialog');
 const toastEl = document.querySelector('#toast');
 const storageKey = 'chess-arena-v1';
 const playerById = id => state.players.find(player=>player.id===id);
+const visiblePlayers = () => state.players.filter(player=>!player.archived);
 const getRoute = () => location.hash.slice(1).split('?')[0] || 'arena';
 const allowedPages = ['arena','play','home','players','create','rankings','countries','tournaments','history','settings'];
 let route = getRoute();
@@ -22,6 +25,11 @@ let replayTimer;
 let toastTimer;
 let rules;
 let renderRoute;
+let watchRoom;
+let watchIndex=0;
+let pieceDrag;
+let blockDragClick = false;
+let droppedMove = false;
 const ui = {compact:false,mobile:false,zoom:false,flip:false,selected:null,focusSquare:'e2',tab:'Moves',ply:null,replay:false,suggestion:'',
   playerSearch:'',rankSearch:'',countrySearch:'',historySearch:'',control:'rapid',kind:'bot',rankCountry:'',pool:'bot-bot',sort:'rating'};
 
@@ -131,6 +139,7 @@ function render() {
       current.scrollIntoView({block:'nearest'});
   }
   root.querySelectorAll('canvas[data-points]').forEach(graph);
+  if (page==='arena') renderWatchRoom();
   const creator = root.querySelector('form[data-form=player]');
   if (creator && !creator.elements.color.dataset.initialized) {
     creator.elements.color.value = randomColor();
@@ -154,6 +163,7 @@ window.addEventListener('hashchange',()=>{
   ui.mobile=false;
   resetBoardUI();
   render();
+  if (/^(players|rankings|countries)(?:\/|$)/.test(route)) refreshCommunity();
   window.scrollTo({top:0});
 });
 window.addEventListener('resize',()=>root.querySelectorAll('canvas[data-points]').forEach(graph));
@@ -162,6 +172,62 @@ const seat = (game,color) => color==='w'?game.white:game.black;
 const activeSeat = () => seat(state.live,rules.turn());
 const viewingMatch = () => route==='arena' || route==='play';
 const canPlay = () => viewingMatch() && !state.live.result && activeSeat().type==='human' && (ui.ply===null||ui.ply===state.live.moves.length);
+
+function renderWatchRoom() {
+  const area=root.querySelector('#watch-room');
+  if (!area || !watchRoom) return;
+  const activeTab=area.contains(document.activeElement)?document.activeElement.dataset.index:null;
+  area.innerHTML=watchRoomView(watchRoom.matches,watchIndex,state.palette);
+  if (activeTab!=null) area.querySelector('[data-index="'+activeTab+'"]')?.focus({preventScroll:true});
+}
+
+let loadingCommunity;
+function refreshCommunity() {
+  if (loadingCommunity) return loadingCommunity;
+  loadingCommunity=communityPlayers().then(players=>{
+    const seen=new Set();
+    for (const remote of players) {
+      const player=playerById(remote.id);
+      seen.add(remote.id);
+      if (player && !player.sharedOnly) continue;
+      const community={...remote,country:countryCodes.includes(remote.country)?remote.country:'XX',fixed:false,sharedOnly:true};
+      if (player) Object.assign(player,community,{archived:false});
+      else state.players.push(community);
+    }
+    for (const player of state.players) {
+      if (player.sharedOnly && !seen.has(player.id)) player.archived=true;
+    }
+    save();
+    if (/^(players|rankings|countries)(?:\/|$)/.test(route)) render();
+  }).catch(()=>{}).finally(()=>{loadingCommunity=null;});
+  return loadingCommunity;
+}
+async function syncCharacter(player,shouldPublish) {
+  if (!canPublish(player)) return;
+  if (shouldPublish) {
+    player.publishKey ||= makePublishKey();
+    save();
+    await publishCharacter(player,player.publishKey);
+    player.public=true;
+  } else {
+    if (!player.publishKey) return;
+    await unpublishCharacter(player,player.publishKey);
+    player.public=false;
+  }
+  save();
+}
+async function publishProfile(element,publish) {
+  const player=playerById(element.dataset.id);
+  if (!player || !canPublish(player)) return;
+  element.disabled=true;
+  try {
+    await syncCharacter(player,publish);
+    render();
+    toast(publish?'Character is now visible in the community roster.':'Character removed from the community roster.');
+  } catch (error) {
+    toast('Could not update the community roster. '+error.message);
+  } finally {element.disabled=false;}
+}
 
 function modal(title,body) {
   dialog.innerHTML='<div class="dialog-head"><h2 id="dialog-title">'+esc(title)+'</h2>'+iconBtn('close-dialog','Close','x')+'</div>'+body;
@@ -184,7 +250,7 @@ function cueFor(move) {
   }
 }
 function animateMove(move) {
-  if (!move || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!move || droppedMove || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const start = root.querySelector('[data-square="'+move.from+'"]');
   const end = root.querySelector('[data-square="'+move.to+'"]');
   const piece = end?.querySelector('img');
@@ -326,28 +392,115 @@ function tick() {
   if (clock) {clock.textContent=clockText(ms);clock.classList.toggle('low',ms!==null&&ms<15000);}
 }
 setInterval(tick,250);
+function tryMoveTo(square) {
+  if (!ui.selected || !canPlay()) return false;
+  const moves=rules.moves({square:ui.selected,verbose:true}).filter(move=>move.to===square);
+  if (!moves.length) return false;
+  if (moves[0].promotion) {
+    modal('Promote pawn','<div class="promotion">'+moves.map(move=>'<button type="button" data-action="promote" data-to="'+square+'" data-piece="'+move.promotion+'" title="Promote to '+({q:'queen',r:'rook',b:'bishop',n:'knight'}[move.promotion])+'"><img src="'+asset('pieces/'+move.color+move.promotion.toUpperCase()+'.png')+'" alt="'+({q:'Queen',r:'Rook',b:'Bishop',n:'Knight'}[move.promotion])+'"></button>').join('')+'</div>');
+  } else {
+    ui.focusSquare=square;
+    afterMove({from:ui.selected,to:square},state.live.turnStarted===null?0:Date.now()-state.live.turnStarted);
+    root.querySelector('[data-square="'+square+'"]')?.focus({preventScroll:true});
+  }
+  return true;
+}
 function moveSquare(square) {
   if (!canPlay()) return;
   ui.focusSquare=square;
-  const piece=rules.get(square);
-  if (ui.selected===square) ui.selected=null;
-  else if (piece?.color===rules.turn()) ui.selected=square;
-  else if (ui.selected) {
-    const moves=rules.moves({square:ui.selected,verbose:true}).filter(move=>move.to===square);
-    if (moves.length>1 && moves[0].promotion) {
-      modal('Promote pawn','<div class="promotion">'+moves.map(move=>'<button type="button" data-action="promote" data-to="'+square+'" data-piece="'+move.promotion+'" title="Promote to '+({q:'queen',r:'rook',b:'bishop',n:'knight'}[move.promotion])+'"><img src="'+asset('pieces/'+move.color+move.promotion.toUpperCase()+'.png')+'" alt="'+({q:'Queen',r:'Rook',b:'Bishop',n:'Knight'}[move.promotion])+'"></button>').join('')+'</div>');
-      return;
-    }
-    if (moves.length) {
-      afterMove({from:ui.selected,to:square},state.live.turnStarted===null?0:Date.now()-state.live.turnStarted);
-      root.querySelector('[data-square="'+square+'"]')?.focus({preventScroll:true});
-      return;
-    }
-    ui.selected=null;
-  }
+  if (ui.selected!==square && tryMoveTo(square)) return;
+  ui.selected=ui.selected!==square && rules.get(square)?.color===rules.turn()?square:null;
   render();
   root.querySelector('[data-square="'+square+'"]')?.focus({preventScroll:true});
 }
+function dragSquare(event) {
+  return document.elementFromPoint(event.clientX,event.clientY)?.closest('.board .square-cell');
+}
+function clearPieceDrag() {
+  const drag=pieceDrag;
+  pieceDrag=null;
+  if (!drag) return;
+  drag.preview?.remove();
+  drag.origin?.classList.remove('drag-origin');
+  drag.board?.classList.remove('dragging');
+  drag.target?.classList.remove('drop-target');
+  if (root.hasPointerCapture(drag.id)) root.releasePointerCapture(drag.id);
+}
+document.addEventListener('pointerdown',event=>{
+  blockDragClick=false;
+  if (!root.contains(event.target)) return;
+  if (!event.isPrimary || event.button!==0 || pieceDrag || !canPlay() || dialog.open) return;
+  const origin=event.target.closest('[data-draggable=true]');
+  if (!origin) return;
+  pieceDrag={id:event.pointerId,from:origin.dataset.square,x:event.clientX,y:event.clientY,game:state.live.id,position:rules.fen()};
+  if (boardSound()) armBoardAudio();
+});
+document.addEventListener('pointermove',event=>{
+  const drag=pieceDrag;
+  if (!drag || drag.id!==event.pointerId) return;
+  if (!canPlay() || state.live.id!==drag.game || rules.fen()!==drag.position) {
+    clearPieceDrag();
+    return;
+  }
+  if (!drag.preview) {
+    if (Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<5) return;
+    root.setPointerCapture(drag.id);
+    ui.selected=drag.from;
+    ui.focusSquare=drag.from;
+    render();
+    drag.origin=root.querySelector('[data-square="'+drag.from+'"]');
+    drag.board=drag.origin.closest('.board');
+    drag.preview=drag.origin.querySelector('img').cloneNode();
+    drag.preview.className='piece-drag-preview';
+    const size=drag.origin.getBoundingClientRect().width*1.13;
+    drag.preview.style.width=drag.preview.style.height=size+'px';
+    drag.origin.classList.add('drag-origin');
+    drag.board.classList.add('dragging');
+    document.body.append(drag.preview);
+  }
+  drag.preview.style.transform='translate('+event.clientX+'px,'+event.clientY+'px) translate(-50%,-50%)';
+  const square=dragSquare(event);
+  const next=square?.classList.contains('legal')?square:null;
+  if (drag.target!==next) {
+    drag.target?.classList.remove('drop-target');
+    next?.classList.add('drop-target');
+    drag.target=next;
+  }
+});
+document.addEventListener('pointerup',event=>{
+  const drag=pieceDrag;
+  if (!drag || drag.id!==event.pointerId) return;
+  const square=drag.preview?dragSquare(event)?.dataset.square:null;
+  blockDragClick=Boolean(drag.preview);
+  clearPieceDrag();
+  if (!blockDragClick) return;
+  if (square && square!==drag.from && state.live.id===drag.game && rules.fen()===drag.position) {
+    droppedMove=true;
+    try { if (tryMoveTo(square)) return; }
+    finally { droppedMove=false; }
+  }
+  ui.selected=null;
+  render();
+});
+document.addEventListener('pointercancel',event=>{
+  if (pieceDrag?.id!==event.pointerId) return;
+  clearPieceDrag();
+  ui.selected=null;
+  render();
+});
+root.addEventListener('lostpointercapture',event=>{
+  if (pieceDrag?.id!==event.pointerId) return;
+  clearPieceDrag();
+  ui.selected=null;
+  render();
+});
+document.addEventListener('click',event=>{
+  if (!blockDragClick || event.detail===0) return;
+  blockDragClick=false;
+  event.stopImmediatePropagation();
+  event.preventDefault();
+},true);
+
 function seek(ply) {
   const game=findViewGame();
   const end=game?.moves.length || 0;
@@ -398,8 +551,8 @@ function swapGame(game, start, page) {
 }
 const cancelFooter = (submit) => '<p class="form-error" role="alert"></p><div class="form-actions">'+btn('close-dialog','Cancel')+'<button class="button primary" type="submit">'+esc(submit)+'</button></div>';
 function newMatch(isPlay) {
-  const bots=state.players.filter(player=>player.type==='bot');
-  const players=isPlay?state.players:bots;
+  const bots=visiblePlayers().filter(player=>player.type==='bot');
+  const players=isPlay?visiblePlayers():bots;
   const page=isPlay?'play':'arena';
   modal(isPlay?'Start a chess match':'New AI match',
     '<form data-form="match" data-page="'+page+'"><div class="form-row"><label>White<select name="white">'+playerOptions(players,isPlay?'local':bots[0]?.id)+'</select></label>'+
@@ -450,7 +603,7 @@ function buildQueue(count, selected, method) {
   return pairs;
 }
 function simulationDialog() {
-  const bots=state.players.filter(player=>player.type==='bot');
+  const bots=visiblePlayers().filter(player=>player.type==='bot');
   modal('Simulation queue','<p class="dialog-desc">Queue AI matches in this browser. Each pairing swaps colors on the return game.</p>'+
     '<form data-form="simulation"><div class="form-row"><label>Matches<input name="count" type="number" min="1" max="100" value="6" required></label>'+
     '<label>Matchmaking<select name="method"><option value="similar">Similar starting Elo</option><option value="random">Random opponents</option></select></label></div>'+
@@ -483,7 +636,7 @@ function beginJob(name, pairs, control, rated, event='') {
   go('arena');
 }
 function eventModal() {
-  const available=state.players.filter(player=>player.type==='bot');
+  const available=visiblePlayers().filter(player=>player.type==='bot');
   modal('Create tournament','<form data-form="event"><label>Tournament name<input name="name" maxlength="65" required placeholder="Arena Championship"></label>'+
     '<div class="form-row"><label>Format<select name="format"><option>Round robin</option><option>Double round robin</option></select></label>'+
     '<label>Time control<select name="control">'+controlOptions('blitz')+'</select></label></div><fieldset><legend>Competitors</legend>'+
@@ -524,6 +677,7 @@ const actions = {
     save();
     render();
   },
+  'watch-game':el=>{watchIndex=Number(el.dataset.index);renderWatchRoom();},
   'sidebar':()=>{if (matchMedia('(max-width:690px)').matches) ui.mobile=!ui.mobile; else ui.compact=!ui.compact;render();},
   'theme':()=>{state.theme=state.theme==='light'?'dark':'light';save();render();},
   'palette':()=>{const list=['iris','sage','classic'];state.palette=list[(list.indexOf(state.palette)+1)%list.length];save();render();},
@@ -569,7 +723,9 @@ const actions = {
   'go-arena':()=>go('arena'),
   'go-history':()=>go('history'),
   'close-dialog':()=>dialog.close(),
-  'edit-player':el=>{const player=playerById(el.dataset.id);if (player) modal('Edit '+player.name,creatorForm(player));},
+  'edit-player':el=>{const player=playerById(el.dataset.id);if (player && !player.sharedOnly) modal('Edit '+player.name,creatorForm(player));},
+  'publish-player':el=>publishProfile(el,true),
+  'unpublish-player':el=>publishProfile(el,false),
   'random-color':el=>{const form=el.closest('form');form.elements.color.value=randomColor();updatePreview(form);},
   'suggest':suggest,
   'pgn':()=>{const game=findViewGame();if (game) download('chessbrawl-'+game.id+'.pgn',pgnFor(game),'application/x-chess-pgn');},
@@ -664,18 +820,27 @@ const formActions = {
     const upload=data.get('image');
     const image=upload?.size ? await resizeImage(upload) : data.has('removeImage')?'':existing?.image||'';
     const type=existing?.type||'bot';
-    const attrs=type==='bot'?Object.fromEntries(Object.keys(attributes).map(key=>[key,Number(data.get(key))])):null;
+    const attrs=type==='bot'?{...defaultAttributes,...existing?.attrs}:null;
+    if (attrs) for (const key of Object.keys(simpleAttributes)) attrs[key]=Number(data.get(key));
     const style=type==='bot'?data.get('style'):'Human';
     const changed=existing && (existing.style!==style||JSON.stringify(existing.attrs)!==JSON.stringify(attrs));
     const id=existing?.id||uid();
-    const player={id,name,country:data.get('country'),color:data.get('color'),fixed:existing?.fixed||false,portrait:data.has('removeImage')?undefined:existing?.portrait,bio:data.get('bio').trim(),nickname:data.get('nickname').trim(),
+    const player={id,name,public:existing?.public||false,publishKey:existing?.publishKey,country:data.get('country'),color:data.get('color'),fixed:existing?.fixed||false,portrait:data.has('removeImage')?undefined:existing?.portrait,bio:data.get('bio').trim(),nickname:data.get('nickname').trim(),
       start,image,type,style,attrs,version:existing?existing.version+Number(!!changed):1};
     if (existing) state.players[state.players.indexOf(existing)]=player;
     else state.players.push(player);
     save();
     if (dialog.open) dialog.close();
     go('players/'+id);
-    toast(existing?'Player profile saved':'Player created');
+    if (data.has('publish') || player.public) {
+      try {
+        await syncCharacter(player,true);
+        if (route==='players/'+id) render();
+        toast('Player saved and published to the community roster.');
+      } catch (error) {
+        toast('Player saved here. Publishing failed. '+error.message);
+      }
+    } else toast(existing?'Player profile saved':'Player created');
   },
   simulation(form,data) {
     const selection=data.getAll('bots');
@@ -752,6 +917,11 @@ window.addEventListener('pagehide',()=>{
     save();
   }
 });
+watchRoom=createWatchRoom(playerById,renderWatchRoom);
 render();
+setInterval(()=>{if (route==='arena'&&!document.hidden) watchRoom.tick();},1000);
+refreshCommunity();
+window.addEventListener('focus',refreshCommunity);
+setInterval(()=>{if (!document.hidden) refreshCommunity();},30000);
 if (!state.live.result && state.live.turnStarted!==null) {tick();scheduleAI();}
 else if (state.job?.running) advanceJob();

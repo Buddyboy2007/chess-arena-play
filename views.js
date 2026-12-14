@@ -1,7 +1,8 @@
 import {icons} from './icons.js';
-import {Chess, attributes, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js';
+import {Chess, simpleAttributes, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
+import {canPublish} from './community.js';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -60,7 +61,7 @@ export const scoreText = number => (number > .005 ? '+' : '')+(Math.abs(number) 
 const evalPercent = number => Math.max(7,Math.min(93,50+number*7));
 
 const names = {p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
-function boardView(ui, display, palette) {
+function boardView(ui, display, palette, humanTurn, watch = false) {
   const {board,move,score} = display;
   const files = ui.flip ? 'hgfedcba' : 'abcdefgh';
   const ranks = ui.flip ? '12345678' : '87654321';
@@ -70,6 +71,7 @@ function boardView(ui, display, palette) {
     for (const [x,file] of [...files].entries()) {
       const square = file+rank;
       const piece = board.get(square);
+      const draggable = humanTurn && piece?.color===board.turn();
       const cls = ['square-cell'];
       if ((x+y)%2) cls.push('dark');
       if (piece) cls.push('occupied');
@@ -78,13 +80,14 @@ function boardView(ui, display, palette) {
       if (piece?.type==='k' && piece?.color===board.turn() && board.isCheck()) cls.push('check');
       const label = square+(piece?' '+(piece.color==='w'?'White':'Black')+' '+names[piece.type]:'');
       const marker = move?.to===square && move.grade ? gradeTag(move.grade,true) : '';
-      cells.push('<button type="button" data-action="square" data-square="'+square+'" class="'+cls.join(' ')+'" aria-label="'+label+'" aria-pressed="'+(ui.selected===square)+'" tabindex="'+((ui.focusSquare || 'e2')===square?'0':'-1')+'">'+
-        (piece?'<img src="'+asset('pieces/'+piece.color+piece.type.toUpperCase()+'.png')+'" alt="" draggable="false">':'')+
-        marker+(x===0?'<b class="coord-rank">'+rank+'</b>':'')+(y===7?'<b class="coord-file">'+file+'</b>':'')+'</button>');
+      const contents=(piece?'<img src="'+asset('pieces/'+piece.color+piece.type.toUpperCase()+'.png')+'" alt="" draggable="false">':'')+
+        marker+(x===0?'<b class="coord-rank">'+rank+'</b>':'')+(y===7?'<b class="coord-file">'+file+'</b>':'');
+      cells.push(watch?'<div class="'+cls.join(' ')+'" title="'+label+'">'+contents+'</div>':
+        '<button type="button" data-action="square" data-square="'+square+'" data-draggable="'+draggable+'" class="'+cls.join(' ')+'" aria-label="'+label+'" aria-pressed="'+(ui.selected===square)+'" tabindex="'+((ui.focusSquare || 'e2')===square?'0':'-1')+'">'+contents+'</button>');
     }
   }
   return '<div class="board-area"><div class="eval-rail" role="img" aria-label="White evaluation '+scoreText(score)+'"><span style="height:'+evalPercent(score)+'%"></span><b>'+scoreText(score)+'</b></div>'+
-    '<div class="board-frame"><div class="board" role="group" aria-label="Chess board" data-palette="'+palette+'">'+cells.join('')+'</div></div></div>';
+    '<div class="board-frame"><div class="board" role="group" aria-label="'+(watch?'Spectator chess board':'Chess board')+'" data-palette="'+palette+'">'+cells.join('')+'</div></div></div>';
 }
 export function clockText(time) {
   if (time === null) return '∞';
@@ -171,6 +174,7 @@ function matchDetails(game, ui, display, currentBoard, readOnly) {
     '<div class="eval-summary"><strong>'+scoreText(score)+'</strong><div class="evaluation-line"><span style="width:'+evalPercent(score)+'%"></span></div><span>'+(Math.abs(score)<.12?'Equal position':score>0?'White edge':'Black edge')+'</span></div>'+footer+'</div></section>';
 }
 const listRank = (state, control, kind, country, pool, sort) => state.players
+  .filter(player=>!player.archived)
   .filter(player=>(!kind||player.type===kind)&&(!country||player.country===country))
   .map(player=>({player,stat:ratingStats(state,player,control,pool)}))
   .sort((a,b)=>(b.stat[sort] || 0)-(a.stat[sort] || 0) || b.stat.rating-a.stat.rating || a.player.name.localeCompare(b.player.name));
@@ -185,6 +189,8 @@ function jump(title,desc,icon,action) {
 export function matchPage(state, ui, game, rules, page) {
   const readOnly = page==='history';
   const display = shownGame(game,ui);
+  const side = rules.turn()==='w'?game.white:game.black;
+  const humanTurn = !readOnly && !game.result && display.ply===game.moves.length && side.type==='human';
   const running = game.turnStarted!==null && !game.result;
   const isBots = game.white.type==='bot' && game.black.type==='bot';
   const title = readOnly?game.white.name+' vs. '+game.black.name:page==='play'?'Play chess':'AI Arena';
@@ -195,12 +201,27 @@ export function matchPage(state, ui, game, rules, page) {
     '<div class="board-meta"><strong>'+symbol(isBots?'swords':'user')+' '+(isBots?'AI vs AI':game.white.type===game.black.type?'Local two-player':'Human vs AI')+'</strong><div>'+
     (running?'<span class="pill live"><span class="status-dot"></span>Live</span>':pill(status))+
     pill(presets[game.control][0]+(presets[game.control][1]===null?'':' '+(presets[game.control][1]<60?presets[game.control][1]+'s':presets[game.control][1]/60+'+'+presets[game.control][2])))+
-    '</div></div>'+seatBar(state,game,ui.flip?'w':'b',rules)+boardView(ui,display,state.palette)+seatBar(state,game,ui.flip?'b':'w',rules,true)+
+    '</div></div>'+seatBar(state,game,ui.flip?'w':'b',rules)+boardView(ui,display,state.palette,humanTurn)+seatBar(state,game,ui.flip?'b':'w',rules,true)+
     '<div class="board-foot"><span>'+(game.result ? esc(game.reason) : (rules.turn()==='w'?'White':'Black')+' to move')+(ui.ply!==null&&display.ply<game.moves.length?' · Replay':'')+'</span><div>'+
     iconBtn('board-sound',state.boardSound===false?'Unmute board sounds':'Mute board sounds',state.boardSound===false?'volume-x':'volume-2','aria-pressed="'+(state.boardSound!==false)+'"')+
     iconBtn('flip','Flip board','shuffle')+iconBtn('palette','Change board colors','sliders-horizontal')+iconBtn('fullscreen',ui.zoom?'Exit enlarged board':'Enlarge board',ui.zoom?'x':'expand')+'</div></div></section>'+
     '<div class="side-stack">'+matchDetails(game,ui,display,rules,readOnly)+(readOnly?'':state.job?.running?simulationCard(state):miniRank(state,game.control))+'</div></div>'+
+    (page==='arena'?'<section id="watch-room" class="card section-card watch-room" aria-label="Live AI matches"></section>':'')+
     (readOnly?'':'<div class="dashboard-row">'+jump('Simulation queue','Run a series of AI matches','zap','simulate')+jump('Create a player','Design an AI personality','wand-sparkles','go-create')+jump('Match history','Replay completed games','archive','go-history')+'</div>');
+}
+export function watchRoomView(matches, active, palette) {
+  const current=matches[active]?.game;
+  const buttons=matches.map(({game,index})=>'<button type="button" role="tab" id="watch-tab-'+index+'" aria-selected="'+(active===index)+'" aria-controls="watch-panel" data-action="watch-game" data-index="'+index+'">'+
+    '<span class="watch-status">'+(game?.result?'Finished':'● Live')+'</span><strong>'+esc(game?game.white.name+' vs. '+game.black.name:'Preparing match')+'</strong></button>').join('');
+  if (!current) return '<h2>Live AI matches</h2><p>Preparing matches…</p>';
+  const position=shownGame(current,{});
+  const playerLine=(player,side)=>'<div class="watch-player">'+avatar(player)+'<div><strong>'+esc(player.name)+' '+flag(player.country)+'</strong><p>'+side+' · '+fmt(player.start)+' Elo</p></div></div>';
+  return '<div class="watch-heading"><h2>Live AI matches</h2><p>Three exhibition games run while you watch AI Arena.</p></div>'+
+    '<div class="watch-tabs" role="tablist" aria-label="Live matches">'+buttons+'</div>'+
+    '<div class="watch-content" id="watch-panel" role="tabpanel" aria-labelledby="watch-tab-'+active+'"><div class="watch-board">'+boardView({},position,palette,false,true)+'</div>'+
+    '<div class="watch-info">'+playerLine(current.black,'Black')+playerLine(current.white,'White')+
+    '<p class="watch-last">'+(current.result?esc(current.result+' · '+current.reason):
+      (position.board.turn()==='w'?'White':'Black')+' to move · '+esc(current.moves.at(-1)?.san||'Starting position'))+'</p></div></div>';
 }
 function simulationCard(state) {
   const job = state.job;
@@ -217,18 +238,21 @@ export function homePage(state) {
 }
 export function playersPage(state, ui) {
   const q = ui.playerSearch.trim().toLowerCase();
-  const players = state.players.filter(player=>[player.name,countryName(player.country),player.style].join(' ').toLowerCase().includes(q));
-  return pageHead('Players','Browse the competitors in your Arena.',btn('go-create','Create player','plus','primary'))+
+  const players = state.players.filter(player=>!player.archived&&[player.name,countryName(player.country),player.style].join(' ').toLowerCase().includes(q));
+  return pageHead('Players','Browse your competitors and characters shared by the community.',btn('go-create','Create player','plus','primary'))+
     '<div class="filters"><input data-filter="playerSearch" type="search" aria-label="Search players" placeholder="Search name, country or style" value="'+esc(ui.playerSearch)+'"></div>'+
     (players.length?'<div class="grid-cards">'+players.map(player=>{
       const stat = ratingStats(state,player,'rapid',player.type==='bot'?'bot-bot':'human-human');
-      return '<a href="#players/'+esc(player.id)+'" class="card person-card"><div class="player-bar">'+avatar(player,'big')+'<div class="player-copy"><strong>'+esc(player.name)+'</strong><div class="player-meta">'+flag(player.country)+' '+esc(countryName(player.country))+' · '+fmt(stat.rating)+' Elo</div></div></div><p>'+esc(player.bio || player.style)+'</p><div>'+pill(player.fixed?'Fixed Elo':'Rapid pool','violet')+' '+pill(tier(stat.rating))+'</div></a>';
+      return '<a href="#players/'+esc(player.id)+'" class="card person-card"><div class="player-bar">'+avatar(player,'big')+'<div class="player-copy"><strong>'+esc(player.name)+'</strong><div class="player-meta">'+flag(player.country)+' '+esc(countryName(player.country))+' · '+fmt(stat.rating)+' Elo</div></div></div><p>'+esc(player.bio || player.style)+'</p><div>'+pill(player.fixed?'Fixed Elo':player.public?'Community':'Rapid pool','violet')+' '+pill(tier(stat.rating))+'</div></a>';
     }).join('')+'</div>':empty('search','No matching players','Try another name, country, or style.'));
 }
 export function profilePage(state,player) {
   const stat = ratingStats(state,player,'rapid',player.type==='bot'?'bot-bot':'human-human');
   const recent = state.games.filter(game=>game.white.id===player.id||game.black.id===player.id).slice(-6).reverse();
-  return pageHead(player.name,flag(player.country)+' '+countryName(player.country)+' · '+(player.type==='bot'?'Arena bot':'Human'),btn('edit-player','Edit profile','settings','soft','data-id="'+esc(player.id)+'"'))+
+  return pageHead(player.name,flag(player.country)+' '+countryName(player.country)+' · '+(player.type==='bot'?'Arena bot':'Human'),player.sharedOnly?'':btn('edit-player','Edit profile','settings','soft','data-id="'+esc(player.id)+'"'))+
+    (canPublish(player)?'<section class="card section-card"><h2>Community roster</h2><p>'+
+      (player.public?'This character is visible to other players.':'Publish this character so other players can see and use it.')+'</p>'+
+      btn(player.public?'unpublish-player':'publish-player',player.public?'Remove from community':'Publish character',player.public?null:'upload','soft','data-id="'+esc(player.id)+'"')+'</section>':'')+
     '<section class="card section-card"><div class="profile-line">'+avatar(player,'big')+'<div><h2>'+esc(player.nickname || player.name)+'</h2><p>'+esc(player.bio || player.style)+'</p></div>'+pill(tier(stat.rating),'violet')+'</div>'+
     '<div class="stat-set"><div>Rapid Elo<strong>'+fmt(stat.rating)+'</strong></div><div>Peak Rapid Elo<strong>'+fmt(stat.peak)+'</strong></div><div>Rapid wins<strong>'+stat.wins+'</strong></div><div>Rapid games<strong>'+stat.games+'</strong></div></div><p class="note">'+(player.fixed?'Fixed Elo · ':stat.rated<10?'Provisional rating · ':'')+stat.draws+' draws · '+stat.losses+' losses in this pool'+(player.type==='bot'?' · Configuration v'+player.version:'')+'</p></section>'+
     '<section class="card section-card"><h2>Rapid rating history</h2>'+ratingGraph([player.start,...stat.progress],'rating-chart','Rapid rating changes')+'</section>'+
@@ -236,7 +260,7 @@ export function profilePage(state,player) {
 }
 export function creatorForm(player = null) {
   const fields = player || {name:'',nickname:'',country:'XX',start:1200,style:'Balanced',bio:'',color:'#754bec',attrs:{}};
-  const sliders = Object.entries(attributes).map(([id,title])=>'<label><span class="range-label">'+title+'<output data-range="'+id+'">'+(fields.attrs?.[id] ?? 55)+'</output></span><input type="range" min="0" max="100" name="'+id+'" value="'+(fields.attrs?.[id] ?? 55)+'"></label>').join('');
+  const sliders = Object.entries(simpleAttributes).map(([id,title])=>'<label><span class="range-label">'+title+'<output data-range="'+id+'">'+(fields.attrs?.[id] ?? 55)+'</output></span><input type="range" min="0" max="100" name="'+id+'" value="'+(fields.attrs?.[id] ?? 55)+'"></label>').join('');
   return '<form data-form="player" data-id="'+esc(player?.id || '')+'">'+
     '<div class="form-row"><label>Player name<input name="name" required maxlength="40" value="'+esc(fields.name)+'" autocomplete="off"></label><label>Nickname <span class="small muted">Optional</span><input name="nickname" maxlength="30" value="'+esc(fields.nickname || '')+'"></label></div>'+
     '<div class="form-row"><label>Country<select name="country">'+countryOptions(fields.country)+'</select></label>'+
@@ -245,7 +269,8 @@ export function creatorForm(player = null) {
     '<label>Your profile image <span class="small muted">Optional</span><input name="image" type="file" accept="image/png,image/jpeg,image/webp">'+(player?.image?'<span class="check-row"><input type="checkbox" name="removeImage"> Remove current image</span>':Number.isInteger(player?.portrait)?'<span class="check-row"><input type="checkbox" name="removeImage"> Remove roster image</span>':'')+'</label></div>'+
     '<label>Biography<textarea name="bio" maxlength="450">'+esc(fields.bio || '')+'</textarea></label>'+
     (player?.type==='human'?'':'<label>Playstyle<select name="style">'+styles.map(style=>option(style,style,fields.style)).join('')+'</select></label>'+
-      '<h3>Playing attributes</h3><div class="slider-grid">'+sliders+'</div>')+
+      '<h3>Bot behavior</h3><div class="slider-grid">'+sliders+'</div>')+
+    (!player?'<label class="check-row"><input type="checkbox" name="publish" checked> Publish to the community roster</label>':'')+
     '<p class="form-error" role="alert"></p><div class="form-actions"><button type="submit" class="button primary">'+(player?'Save profile':'Create player')+'</button></div></form>';
 }
 export function creatorPage() {
@@ -267,7 +292,7 @@ export function rankingsPage(state,ui) {
     '<select data-filter="sort" aria-label="Sort rankings">'+[['rating','Current Elo'],['peak','Peak Elo'],['games','Most games'],['wins','Most wins']].map(a=>option(...a,ui.sort)).join('')+'</select></div>';
   return pageHead('Rankings','Compare local competitors across rating pools and time controls.')+actions+
     (rows.length?table(rows.map(({player,stat},index)=>'<tr><td>'+fmt(index+1)+'</td><td><a class="table-player" href="#players/'+esc(player.id)+'">'+avatar(player,'tiny')+esc(player.name)+'</a></td>'+
-      '<td>'+flag(player.country)+' '+esc(countryName(player.country))+'</td><td><strong>'+fmt(stat.rating)+'</strong>'+(player.fixed?' <span class="small muted" title="Fixed Elo">Fixed</span>':stat.rated<10?' <span class="small muted" title="Provisional rating">P</span>':'')+'</td><td>'+pill(tier(stat.rating),'violet')+'</td><td>'+stat.wins+'–'+stat.draws+'–'+stat.losses+'</td></tr>'),['Rank','Player','Country','Elo','Tier','W–D–L']):empty('search','No matching competitors','Choose different filters or clear the search.'));
+      '<td>'+flag(player.country)+' '+esc(countryName(player.country))+'</td><td><strong>'+fmt(stat.rating)+'</strong>'+(player.fixed?' <span class="small muted" title="Fixed Elo">Fixed</span>':stat.rated<10?' <span class="small muted" title="Provisional rating">P</span>':'')+(player.public?' <span class="small muted">Community</span>':'')+'</td><td>'+pill(tier(stat.rating),'violet')+'</td><td>'+stat.wins+'–'+stat.draws+'–'+stat.losses+'</td></tr>'),['Rank','Player','Country','Elo','Tier','W–D–L']):empty('search','No matching competitors','Choose different filters or clear the search.'));
 }
 export function countriesPage(state,ui,code) {
   if (code) {
@@ -279,7 +304,7 @@ export function countriesPage(state,ui,code) {
       '<p class="note">National Elo uses up to 10 established competitors and requires at least three.</p></section>'+
       (rows.length?table(rows.map(({player,stat},i)=>'<tr><td>'+(i+1)+'</td><td><a class="table-player" href="#players/'+esc(player.id)+'">'+avatar(player,'tiny')+esc(player.name)+'</a></td><td>'+fmt(stat.rating)+'</td><td>'+stat.games+'</td></tr>'),['Rank','Player','Elo','Games']):empty('globe','No competitors yet','Create a player to represent this country.'));
   }
-  const codes = [...new Set(state.players.map(player=>player.country))].filter(code=>countryName(code).toLowerCase().includes(ui.countrySearch.toLowerCase()));
+  const codes = [...new Set(state.players.filter(player=>!player.archived).map(player=>player.country))].filter(code=>countryName(code).toLowerCase().includes(ui.countrySearch.toLowerCase()));
   return pageHead('Countries','Explore the national rosters represented in your Arena.')+
     '<div class="filters"><input data-filter="countrySearch" type="search" placeholder="Search represented countries" aria-label="Search countries" value="'+esc(ui.countrySearch)+'"></div><div class="grid-cards">'+
     codes.map(code=>'<a class="card person-card" href="#countries/'+code+'"><div class="player-bar"><span class="avatar big" style="--avatar:#7463a8;font-size:28px">'+flag(code)+'</span><div><h3>'+esc(countryName(code))+'</h3><p class="note">'+state.players.filter(player=>player.country===code).length+' competitors</p></div></div></a>').join('')+'</div>';

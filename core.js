@@ -16,6 +16,7 @@ export const attributes = {
   consistency:'Consistency', creativity:'Creativity', risk:'Risk tolerance',
   time:'Time management', adaptability:'Adaptability', resistance:'Mistake resistance',
 };
+export const simpleAttributes = {aggression:'Aggression', defense:'King safety', calculation:'Calculation', consistency:'Consistency'};
 export const styles = ['Balanced','Aggressive','Defensive','Tactical','Positional','Counterattacker','Gambit specialist','Endgame specialist','Unorthodox','Blitz specialist','Classical specialist','Adaptive'];
 export const defaultAttributes = Object.fromEntries(Object.keys(attributes).map(key => [key, 55]));
 const bot = (id, name, country, color, start, style, description, additions) => ({
