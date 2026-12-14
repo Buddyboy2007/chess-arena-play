@@ -1,3 +1,4 @@
+import {boardPalettes} from './board-theme.js';
 import {icons} from './icons.js';
 import {Chess, simpleAttributes, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js';
 import {evaluate, gradeLabels} from './engine.js';
@@ -8,7 +9,7 @@ export const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
 }[char]));
 export const symbol = name => '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[name] || icons.square)+'</svg>';
-export const asset = path => (globalThis.ARENA_ASSETS?.[path] || './assets/'+path);
+export const asset = path => (globalThis.ARENA_ASSETS?.[path] || './assets/'+path+(path.startsWith('pieces/')?'?set=forest':''));
 export const fmt = value => new Intl.NumberFormat('en-US').format(value);
 export const btn = (action, name, icon, cls = '', extra = '') => '<button type="button" class="button '+cls+'" data-action="'+action+'" '+extra+'>'+ (icon ? symbol(icon) : '') + esc(name)+'</button>';
 export const iconBtn = (action, name, icon, extra = '') => '<button type="button" class="icon-btn" data-action="'+action+'" aria-label="'+esc(name)+'" title="'+esc(name)+'" '+extra+'>'+symbol(icon)+'</button>';
@@ -341,7 +342,7 @@ export function tournamentsPage(state, event) {
 export function settingsPage(state) {
   return pageHead('Settings','Customize your board and manage this workspace.')+
     '<section class="card section-card"><h2>Appearance</h2><div class="filters"><label>Theme<select data-setting="theme">'+option('light','Light',state.theme)+option('dark','Dark',state.theme)+'</select></label>'+
-    '<label>Board colors<select data-setting="palette">'+[['iris','Iris'],['sage','Sage'],['classic','Walnut']].map(a=>option(...a,state.palette)).join('')+'</select></label>'+
+    '<label>Board colors<select data-setting="palette">'+Object.entries(boardPalettes).map(a=>option(...a,state.palette)).join('')+'</select></label>'+
     '<label>AI spectator speed<select data-setting="speed">'+[[650,'Standard'],[260,'Fast'],[40,'Turbo']].map(a=>option(String(a[0]),a[1],String(state.speed))).join('')+'</select></label></div></section>'+
     (state.job?'<div style="margin-top:16px">'+simulationCard(state)+'</div>':'')+
     '<section class="card section-card"><h2>Workspace data</h2><p>Players, game archives, and tournament results are stored in this browser. Export a backup to move them to another device.</p><div class="match-actions">'+btn('backup','Export backup','download','soft')+btn('restore','Import backup','upload')+'</div></section>'+

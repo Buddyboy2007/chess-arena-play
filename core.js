@@ -79,7 +79,7 @@ export function initialState() {
     appendMove(live, board, san, null, 0);
     live.moves.at(-1).grade=grades[index];
   });
-  return {players,live,games:[],events:[],job:null,theme:'light',palette:'iris',speed:650};
+  return {players,live,games:[],events:[],job:null,theme:'light',palette:'forest',speed:650};
 }
 export function terminal(board) {
   if (board.isCheckmate()) return [board.turn() === 'w' ? '0-1' : '1-0','Checkmate'];

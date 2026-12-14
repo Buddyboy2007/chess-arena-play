@@ -62,23 +62,23 @@ dialog{width:min(620px,calc(100% - 28px));max-height:calc(100dvh - 38px);overflo
 .board-frame {
   min-width: 0;
   padding: clamp(3px, .58vw, 8px);
-  background: linear-gradient(145deg,#4c405a,#292435 42%,#171622);
+  background: #273b28;
   border-radius: 10px;
-  box-shadow: inset 0 1px 0 #f5e9ff52, inset 0 -1px 0 #080710, 0 7px 15px #1c15252b;
+  box-shadow: inset 0 1px 0 #edf0d43b, inset 0 -1px 0 #18271b, 0 4px 9px #1a291c21;
 }
 .board-frame:has([data-palette=sage]) { background: linear-gradient(145deg,#384640,#212c27 50%,#18231e); }
 .board-frame:has([data-palette=classic]) { background: linear-gradient(145deg,#644835,#3e2924 46%,#201715); }
 .board {
   border-radius: 4px;
-  box-shadow: 0 0 0 1px #181120a0;
+  box-shadow: 0 0 0 1px #182719a0;
   isolation: isolate;
-  --square-light: #ebe3ef;
-  --square-dark: #8d76a9;
-  --coord-light: #faf2fc;
-  --coord-dark: #544264;
-  --highlight-light: #dec8fb;
-  --highlight-dark: #a284cc;
-  --border-selection: #7445c7;
+  --square-light: #eeeed4;
+  --square-dark: #4d7042;
+  --coord-light: #faf8da;
+  --coord-dark: #486440;
+  --highlight-light: #e5e891;
+  --highlight-dark: #a1b55d;
+  --border-selection: #305338;
 }
 .board[data-palette=sage] {
   --square-light: #e0e9d9;
@@ -108,6 +108,8 @@ dialog{width:min(620px,calc(100% - 28px));max-height:calc(100dvh - 38px);overflo
   background: linear-gradient(143deg,#fff2 0%,transparent 56%,#20132d24 100%), var(--tile);
   color: var(--coord-light);
 }
+.board[data-palette=forest] .square-cell { background:var(--tile); }
+.board[data-palette=forest] .square-cell::before { box-shadow:none; }
 .board[data-palette=classic] .square-cell {
   background: repeating-linear-gradient(2deg,transparent 1px 3px,#2d150b0a 4px,transparent 6px 10px),
     linear-gradient(146deg,#fff3,transparent 55%,#361d161a), var(--tile);
@@ -115,7 +117,7 @@ dialog{width:min(620px,calc(100% - 28px));max-height:calc(100dvh - 38px);overflo
 .board .square-cell.last { --tile: var(--highlight-light); }
 .board .square-cell.last.dark { --tile: var(--highlight-dark); }
 .board .square-cell[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--border-selection); }
-.board .square-cell.check { background: radial-gradient(ellipse,#dc7391,#a33e62); color:#fff6fd; }
+.board[data-palette] .square-cell.check { background: radial-gradient(ellipse,#dc7391,#a33e62); color:#fff6fd; }
 .board .square-cell::before {
   content: '';
   position: absolute;

@@ -4,6 +4,7 @@ import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
   shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js';
 import { newGame } from './core.js';
+import {boardPalettes,currentPalette} from './board-theme.js';
 import { armBoardAudio, playBoardSound } from './board-audio.js';
 import {createWatchRoom} from './watch.js';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js';
@@ -43,6 +44,7 @@ function restoreState() {
         const known = new Set(saved.players.map(player=>player.id));
         saved.players.unshift(...withRandomFrames(starterPlayers).filter(player=>!known.has(player.id)));
         if (saved.live.id==='arena-demo' && saved.live.white.id!=='lancero') saved.live=initialState().live;
+        saved.palette=currentPalette(saved.palette);
         return saved;
       }
     }
@@ -680,7 +682,7 @@ const actions = {
   'watch-game':el=>{watchIndex=Number(el.dataset.index);renderWatchRoom();},
   'sidebar':()=>{if (matchMedia('(max-width:690px)').matches) ui.mobile=!ui.mobile; else ui.compact=!ui.compact;render();},
   'theme':()=>{state.theme=state.theme==='light'?'dark':'light';save();render();},
-  'palette':()=>{const list=['iris','sage','classic'];state.palette=list[(list.indexOf(state.palette)+1)%list.length];save();render();},
+  'palette':()=>{const list=Object.keys(boardPalettes);state.palette=list[(list.indexOf(state.palette)+1)%list.length];save();render();},
   'fullscreen':()=>{ui.zoom=!ui.zoom;render();},
   'square':el=>moveSquare(el.dataset.square),
   'promote':el=>{dialog.close();if (canPlay()&&ui.selected) afterMove({from:ui.selected,to:el.dataset.to,promotion:el.dataset.piece});},
@@ -884,14 +886,14 @@ const formActions = {
     if (!file?.size||file.size>12_000_000) throw Error('Choose an Arena backup smaller than 12 MB.');
     const backup=JSON.parse(await file.text());
     if (!Array.isArray(backup.players)||!Array.isArray(backup.games)||!Array.isArray(backup.events)||!backup.live||
-        !['light','dark'].includes(backup.theme)||!['iris','sage','classic'].includes(backup.palette)) throw Error('This is not a ChessBrawl backup.');
+        !['light','dark'].includes(backup.theme)||!(backup.palette==='iris'||Object.hasOwn(boardPalettes,backup.palette))) throw Error('This is not a ChessBrawl backup.');
     if (!backup.players.some(player=>player.id==='local') || !backup.players.every(player=>typeof player.id==='string' &&
       typeof player.name==='string' && countryCodes.includes(player.country) && ['bot','human'].includes(player.type) && Number.isInteger(player.start)))
       throw Error('This backup has invalid player records.');
     const imported=loadGame(backup.live);
     for (const game of backup.games) loadGame(game);
     stopPending();
-    state=backup;rules=imported;
+    state=backup;state.palette=currentPalette(backup.palette);rules=imported;
     pauseGame(state.live,rules.turn());
     if (state.job) state.job.running=false;
     save();dialog.close();go('settings');toast('Workspace restored');
