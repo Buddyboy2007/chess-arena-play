@@ -10,7 +10,7 @@ import {createWatchRoom} from './watch.js?v=live-14';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-2';
 import {mountLiveTournaments} from './tournaments-live.js?v=tour-3';
 import {storeImage, externalize, imageData, inlineImages} from './images.js?v=img-1';
-import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js?v=rank-1';
+import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js?v=rank-2';
 
 const root = document.querySelector('#shell');
 const dialog = document.querySelector('#dialog');
@@ -300,6 +300,14 @@ function renderWatchRoom() {
   if (activeTab!=null) area.querySelector('[data-index="'+activeTab+'"]')?.focus({preventScroll:true});
 }
 
+// Custom characters are published automatically so they look the same everywhere (website and app).
+// One that was published and then removed on purpose (it has a key but is not public) stays private.
+async function autoPublish() {
+  for (const player of state.players) {
+    if (!canPublish(player) || player.public || player.publishKey || player.archived) continue;
+    try {await syncCharacter(player,true);} catch {}
+  }
+}
 let loadingCommunity;
 function refreshCommunity() {
   if (loadingCommunity) return loadingCommunity;
@@ -318,6 +326,7 @@ function refreshCommunity() {
     }
     hideJunk();
     save();
+    autoPublish();
     if (/^(players|rankings|countries)(?:\/|$)/.test(route)) render();
   }).catch(()=>{}).finally(()=>{loadingCommunity=null;});
   return loadingCommunity;
@@ -1234,7 +1243,7 @@ const formActions = {
     save();
     if (dialog.open) dialog.close();
     go('players/'+id);
-    if (data.has('publish') || player.public) {
+    if (!existing || data.has('publish') || player.public) {
       try {
         await syncCharacter(player,true);
         if (route==='players/'+id) render();

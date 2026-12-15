@@ -1,4 +1,5 @@
-const rosterURL = 'https://chessbrawl-roster-4644hk.claywaffle4.chatgpt.site';
+// The desktop app reaches the roster through its own protocol (see desktop/main.js), which presents the website's origin.
+const rosterURL = location.protocol === 'chessbrawl:' ? 'chessbrawl://roster' : 'https://chessbrawl-roster-4644hk.claywaffle4.chatgpt.site';
 export const canPublish = player => player.type==='bot' && !player.rankedOf && !player.engine && !player.sharedOnly &&
   /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(player.id);
 

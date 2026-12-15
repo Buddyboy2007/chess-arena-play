@@ -14,17 +14,23 @@ function createWindow() {
 
 app.whenReady().then(() => {
   // The community roster (pictures included) must be readable from the app's own origin.
-  // The roster server only accepts the website's origin, so present it as the website when the app calls it.
-  session.defaultSession.webRequest.onBeforeSendHeaders({urls:['https://chessbrawl-roster-4644hk.claywaffle4.chatgpt.site/*']},(details,callback)=>{
-    callback({requestHeaders:{...details.requestHeaders,Origin:'https://buddyboy2007.github.io'}});
-  });
-  session.defaultSession.webRequest.onHeadersReceived({urls:['https://chessbrawl-roster-4644hk.claywaffle4.chatgpt.site/*']},(details,callback)=>{
-    const headers={...details.responseHeaders,'Access-Control-Allow-Origin':['*'],'Access-Control-Allow-Headers':['*'],'Access-Control-Allow-Methods':['GET,PUT,DELETE,OPTIONS']};
-    callback({responseHeaders:headers});
-  });
   const root = path.join(__dirname, 'site');
-  protocol.handle('chessbrawl', request => {
+  const ROSTER = 'https://chessbrawl-roster-4644hk.claywaffle4.chatgpt.site';
+  const cors = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET,PUT,DELETE,OPTIONS'};
+  protocol.handle('chessbrawl', async request => {
     const url = new URL(request.url);
+    if (url.host === 'roster') {
+      // The roster server only accepts the website's origin, so the app asks it as the website would.
+      if (request.method === 'OPTIONS') return new Response(null, {status:204, headers:cors});
+      const init = {method:request.method, headers:{Origin:'https://buddyboy2007.github.io', 'Content-Type':request.headers.get('content-type') || 'application/json'}};
+      if (!['GET','HEAD'].includes(request.method)) init.body = await request.text();
+      try {
+        const reply = await net.fetch(ROSTER + url.pathname + url.search, init);
+        return new Response(await reply.arrayBuffer(), {status:reply.status, headers:{...cors, 'Content-Type':reply.headers.get('content-type') || 'application/json'}});
+      } catch (error) {
+        return new Response(JSON.stringify({error:'The community roster is unavailable.'}), {status:502, headers:{...cors,'Content-Type':'application/json'}});
+      }
+    }
     const file = path.normalize(path.join(root, decodeURIComponent(url.pathname)));
     if (!file.startsWith(root)) return new Response('Forbidden', {status:403});
     return net.fetch(pathToFileURL(file).toString());
