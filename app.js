@@ -8,7 +8,7 @@ import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-5';
 import {createWatchRoom} from './watch.js?v=live-14';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-2';
-import {mountLiveTournaments} from './tournaments-live.js?v=tour-2';
+import {mountLiveTournaments} from './tournaments-live.js?v=tour-3';
 import {storeImage, externalize, imageData, inlineImages} from './images.js?v=img-1';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js?v=rank-1';
 
