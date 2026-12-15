@@ -14,6 +14,10 @@ function createWindow() {
 
 app.whenReady().then(() => {
   // The community roster (pictures included) must be readable from the app's own origin.
+  // The roster server only accepts the website's origin, so present it as the website when the app calls it.
+  session.defaultSession.webRequest.onBeforeSendHeaders({urls:['https://chessbrawl-roster-4644hk.claywaffle4.chatgpt.site/*']},(details,callback)=>{
+    callback({requestHeaders:{...details.requestHeaders,Origin:'https://buddyboy2007.github.io'}});
+  });
   session.defaultSession.webRequest.onHeadersReceived({urls:['https://chessbrawl-roster-4644hk.claywaffle4.chatgpt.site/*']},(details,callback)=>{
     const headers={...details.responseHeaders,'Access-Control-Allow-Origin':['*'],'Access-Control-Allow-Headers':['*'],'Access-Control-Allow-Methods':['GET,PUT,DELETE,OPTIONS']};
     callback({responseHeaders:headers});
