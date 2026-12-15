@@ -1,3 +1,4 @@
+const SITE_FEED='https://buddyboy2007.github.io/chess-arena-play/data/live-matches.json';
 import {Chess, appendMove, claimable, newGame} from './core.js';
 import {chooseMove, evaluate, gradeMove} from './engine.js';
 
@@ -147,7 +148,11 @@ export function createWatchRoom(getPlayer, onChange) {
   async function refresh() {
     loadedAt=Date.now();
     try {
-      const response=await fetch('./data/live-matches.json?t='+Math.floor(Date.now()/30000),{cache:'no-store'});
+      // Off the website (desktop app, local copy) read the website's live file so every copy shows the same arena.
+      const stamp='?t='+Math.floor(Date.now()/30000), onSite=location.hostname.endsWith('github.io');
+      let response=null;
+      if (!onSite) try {response=await fetch(SITE_FEED+stamp,{cache:'no-store'});} catch {response=null;}
+      if (!response?.ok) response=await fetch('./data/live-matches.json'+stamp,{cache:'no-store'});
       if (!response.ok) return;
       applyRemote(await response.json());
       onChange();

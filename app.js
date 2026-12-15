@@ -1,12 +1,12 @@
 import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
-  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, tier, poolFor} from './core.js?v=elo-8';
+  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, tier, poolFor} from './core.js?v=elo-9';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-35';
-import { newGame } from './core.js?v=elo-8';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-36';
+import { newGame } from './core.js?v=elo-9';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-5';
-import {createWatchRoom} from './watch.js?v=live-13';
+import {createWatchRoom} from './watch.js?v=live-14';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-2';
 import {storeImage, externalize, imageData, inlineImages} from './images.js?v=img-1';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js?v=rank-1';
