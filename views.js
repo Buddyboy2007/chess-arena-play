@@ -73,7 +73,7 @@ export const empty = (icon,heading,description,button = '') => '<div class="empt
 const repository = 'https://github.com/Buddyboy2007/chess-arena-play';
 
 const nav = [
-  ['Play & watch', [['home','Overview','house'],['play','Play','swords'],['arena','AI Arena','radio'],['history','Match history','archive']]],
+  ['Play & watch', [['home','Overview','house'],['play','Play','swords'],['arena','AI Arena','radio'],['rival','Closest match','target'],['history','Match history','archive']]],
   ['Competition', [['players','Players','users'],['create','Create player','wand-sparkles'],['rankings','Rankings','chart-no-axes-column'],['tournaments','Tournaments','trophy'],['countries','Countries','globe']]]
 ];
 export function shell(route, state, ui, view) {
@@ -451,4 +451,20 @@ export function followPanelHtml(game, palette, auto = false) {
   return '<section class="watch-follow" aria-label="Watching match"><div class="watch-card-head"><span class="watch-status">'+(game.result?(auto?'Finished — finding a similar match…':'Finished'):'● Live')+'</span><strong>Watching: '+esc(game.white.name+' vs. '+game.black.name)+'</strong>'+autoBtn+'<button class="button soft" data-action="unfollow">Stop watching</button></div>'+
     '<div class="follow-body"><div class="follow-board">'+boardView({},position,palette,false,true)+'</div><div class="follow-info">'+line(game.black,'b')+line(game.white,'w')+thought+
     '<p class="watch-last">'+(game.result?esc(game.result+' · '+game.reason):(position.board.turn()==='w'?'White':'Black')+' to move')+'</p><p class="follow-moves">'+(moves||'Starting position')+'</p></div></div></section>';
+}
+
+// Pick a character; it is matched against whoever is closest to it in Elo, from every bot, engine and character.
+export function rivalPage(state, ui) {
+  const eloOf = player => ratingStats(state,player,null,null).rating;
+  const pool = state.players.filter(player=>!player.archived && player.type==='bot' && !(player.fixed && state.players.some(twin=>twin.rankedOf===player.id && !twin.archived)));
+  const list = pool.map(player=>({player,elo:eloOf(player)})).sort((x,y)=>y.elo-x.elo);
+  const chosen = list.find(entry=>entry.player.id===ui.rivalId) || list[0];
+  const baseOf = player => player.rankedOf || player.id;
+  const near = chosen ? list.filter(entry=>baseOf(entry.player)!==baseOf(chosen.player)).sort((x,y)=>Math.abs(x.elo-chosen.elo)-Math.abs(y.elo-chosen.elo)).slice(0,6) : [];
+  const kind = player => player.engine?'AI engine':player.rankedOf?'Ranked':player.fixed?'Fixed':'Player';
+  const row = (entry,index) => '<li class="rival-row"><span>'+(index===0?'<strong>Closest</strong> · ':'')+avatar(entry.player)+' '+esc(entry.player.name)+' <span class="muted">('+kind(entry.player)+')</span></span><span>'+entry.elo+' Elo · '+Math.abs(entry.elo-chosen.elo)+' apart</span>'+
+    btn('start-rival',index===0?'Play':'Play',null,index===0?'primary':'soft','data-a="'+esc(chosen.player.id)+'" data-b="'+esc(entry.player.id)+'"')+'</li>';
+  return pageHead('Closest match','Choose a character and it plays whoever is closest to it in Elo.')+
+    '<section class="card section-card"><label>Character<select name="rival" data-rival>'+list.map(entry=>'<option value="'+esc(entry.player.id)+'"'+(entry.player.id===chosen?.player.id?' selected':'')+'>'+esc(entry.player.name)+' · '+entry.elo+' ('+kind(entry.player)+')</option>').join('')+'</select></label></section>'+
+    (chosen?'<section class="card section-card"><h2>Closest opponents to '+esc(chosen.player.name)+' ('+chosen.elo+')</h2><ul class="rival-list">'+near.map(row).join('')+'</ul></section>':'');
 }

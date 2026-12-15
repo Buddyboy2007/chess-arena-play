@@ -436,3 +436,6 @@ dialog.game-over .dialog-head .icon-btn{position:absolute;right:10px;top:12px;ba
 @media (max-width:640px){.lt-wrap{grid-template-columns:1fr}.lt-stage{grid-template-columns:1fr}.lt-side{grid-template-columns:auto 1fr;justify-items:start;text-align:left}}
 
 .auto-mode{display:inline-flex;align-items:center;gap:4px;margin-right:8px}.auto-mode .seg-label{font-size:.78rem;color:var(--muted,#9a9a93);margin-right:4px}.auto-mode .button{padding:4px 10px}
+.rival-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.rival-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line,rgba(128,128,128,.25))}
+.rival-row:first-child{border-top:0}

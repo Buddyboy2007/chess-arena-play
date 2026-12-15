@@ -2,7 +2,7 @@ import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initia
   terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, rankedEloLocked, rankedEloOverride, tier, poolFor} from './core.js?v=peak-1';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=peak-1';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, rivalPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=peak-1';
 import { newGame } from './core.js?v=peak-1';
 import {starterImages} from './starter-images.js?v=1';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
@@ -203,6 +203,7 @@ function render() {
   else if (page==='arena'||page==='play') main = matchPage(state,ui,state.live,rules,page);
   else if (page==='home') main = homePage(state);
   else if (page==='players') main = id&&playerById(id)?profilePage(state,playerById(id)):playersPage(state,ui);
+  else if (page==='rival') main = rivalPage(state,ui);
   else if (page==='create') main = creatorPage();
   else if (page==='rankings') main = rankingsPage(state,ui);
   else if (page==='countries') main = countriesPage(state,ui,countryCodes.includes(id)?id:null);
@@ -1168,6 +1169,16 @@ const actions = {
   'auto-mode':el=>{if (autoModes.includes(el.dataset.mode)) {localStorage.setItem('chess-arena-mode',el.dataset.mode);state.autoMode=el.dataset.mode;render();if (autoMain&&state.live?.result) keepRunning();}},
   'toggle-speedrun':()=>{speedOn=!speedOn;localStorage.setItem('chess-arena-speedrun',speedOn?'on':'off');state.speedrun=speedOn;render();if (speedOn) {if (state.live?.result) keepRunning(); else {stopPending();scheduleAI();}}},
   'toggle-auto-main':()=>{autoMain=!autoMain;localStorage.setItem('chess-arena-auto',autoMain?'on':'off');state.autoMain=autoMain;state.autoMode=autoMode();render();if (autoMain) keepRunning();},
+  'start-rival':el=>{
+    const white=playerById(el.dataset.a),black=playerById(el.dataset.b);
+    if (!white||!black) return;
+    const rated=!white.engine&&!black.engine&&!white.fixed&&!black.fixed;
+    const [w,b]=Math.random()<.5?[white,black]:[black,white];
+    const game=newGame(w,b,{control:'classical',rated});
+    game.manual=true;
+    if (state.job) state.job.running=false;
+    swapGame(game,true,'arena');
+  },
   'go-create':()=>go('create'),
   'go-arena':()=>go('arena'),
   'go-history':()=>go('history'),
@@ -1234,6 +1245,7 @@ document.addEventListener('input',event=>{
 document.addEventListener('change',async event=>{
   const target=event.target;
   if (target.matches('form[data-form=match] select[name=white], form[data-form=match] select[name=black]')) updatePicks(target.form);
+  if (target.matches('select[data-rival]')) {ui.rivalId=target.value;render();return;}
   if (target.matches('form[data-form=match] input[name=rated]')) {
     const form=target.form, players=matchPlayers(target.checked), bots=players.filter(player=>player.type==='bot');
     const pick=(select,fallback)=>{
