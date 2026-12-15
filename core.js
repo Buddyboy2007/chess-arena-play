@@ -544,6 +544,6 @@ export function matchDiff(game) {
   if (game.result !== '1-0' && game.result !== '0-1') return {label:'Draw', lost:0, winner:null};
   const winner = game.result === '1-0' ? 'w' : 'b';
   const lost = (game.moves || []).filter(move => move.captured && move.color !== winner).length;
-  const label = lost === 0 ? 'No-Diff' : lost <= 2 ? 'Low-Diff' : lost <= 4 ? 'Mid-Diff' : lost <= 8 ? 'High-Diff' : 'Extreme-Diff';
+  const label = lost <= 1 ? 'No-Diff' : lost <= 4 ? 'Low-Diff' : lost <= 8 ? 'Mid-Diff' : lost <= 12 ? 'High-Diff' : 'Extreme-Diff';
   return {label, lost, winner};
 }
