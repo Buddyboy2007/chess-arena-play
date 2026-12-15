@@ -1,4 +1,4 @@
-import {attributesForStyle, simpleAttributes} from './core.js?v=elo-7';
+import {attributesForStyle, simpleAttributes} from './core.js?v=elo-8';
 export {attributesForStyle};
 
 

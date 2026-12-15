@@ -161,11 +161,46 @@ const engineRoster = [
   ['krutrim','Krutrim','IN',800],
   ['mittens','Mittens','US',250]
 ];
+const smashRoster = [
+  ['melee-fox','Fox',2850,'Tactical','Hyper-aggressive tactician. Wins by lightning-fast combinations and punishes every slip.'],
+  ['melee-falco','Falco',2780,'Aggressive','Sharp attacker who builds pressure from range, then converts with a lethal shot.'],
+  ['melee-marth','Marth',2720,'Positional','Precise positional fencer. Controls space and wins by exact calculation.'],
+  ['melee-sheik','Sheik',2690,'Adaptive','Patient, safe, versatile all-rounder who grinds opponents down with few errors.'],
+  ['melee-jigglypuff','Jigglypuff',2610,'Counterattacker','Evasive counterpuncher who sets traps, dodges threats and ends the game with one blow.'],
+  ['melee-peach','Peach',2560,'Unorthodox','Slippery long-game manoeuvrer who wins by cunning and surprise tricks.'],
+  ['melee-captainfalcon','Captain Falcon',2520,'Gambit specialist','All-in attacker who sacrifices material for a fast, decisive strike.'],
+  ['melee-iceclimbers','Ice Climbers',2480,'Blitz specialist','Coordinated duo play. Wins by working both pieces as one forceful pair.'],
+  ['melee-drmario','Dr. Mario',2300,'Classical specialist','Solid, heavy-handed classical player who trades simply and strongly.'],
+  ['melee-pikachu','Pikachu',2280,'Blitz specialist','Quick, tricky tactician who relies on unusual angles and fast combinations.'],
+  ['melee-samus','Samus',2260,'Defensive','Defensive zoner. Keeps a safe structure, controls space and strikes from range.'],
+  ['melee-ganondorf','Ganondorf',2200,'Aggressive','Slow, brutal bruiser. Wins when one heavy blow lands and tends to lose in complications.'],
+  ['melee-luigi','Luigi',2180,'Gambit specialist','Erratic, high-variance gambler with a deadly combo or a glaring flaw.'],
+  ['melee-mario','Mario',2150,'Balanced','Dependable, balanced fundamentalist with no big weakness and no big flair.'],
+  ['melee-younglink','Young Link',2100,'Counterattacker','Annoying projectile-based harasser who wears opponents out with small pokes.'],
+  ['melee-link','Link',2030,'Endgame specialist','Methodical, defensive builder who relies on layered threats and endgame patience.'],
+  ['melee-donkeykong','Donkey Kong',1980,'Positional','Powerful grappler who wins by forcing awkward, cramped positions.'],
+  ['melee-yoshi','Yoshi',1950,'Defensive','Defensive and tricky, with a slippery shell-and-egg style that frustrates.'],
+  ['melee-zelda','Zelda',1880,'Tactical','Tactical, magical and slow, relying on a few precise strikes.'],
+  ['melee-roy','Roy',1860,'Aggressive','Raw, committed attacker whose strength comes with little room for error.'],
+  ['melee-gameandwatch','Mr. Game & Watch',1820,'Unorthodox','Quirky, unorthodox tricks and odd rhythms that are hard to read.'],
+  ['melee-ness','Ness',1780,'Unorthodox','Creative, unusual and risky, with tricks that surprise but often backfire.'],
+  ['melee-bowser','Bowser',1720,'Defensive','Heavyweight fortress. Hard to break but slow to attack.'],
+  ['melee-kirby','Kirby',1650,'Adaptive','Flexible and defensive, hard to put away but lacking killer power.'],
+  ['melee-pichu','Pichu',1500,'Gambit specialist','Fragile gambler who takes damage as often as he deals it.'],
+  ['melee-mewtwo','Mewtwo',1450,'Positional','Floaty and slow, with strong ideas that are easy to pressure and punish.']
+];
+export const smashIds = smashRoster.map(row=>row[0]);
+export const smashBios = Object.fromEntries(smashRoster.map(([id,,,,text])=>[id,text+' Super Smash Bros. Melee character; Elo is an estimate scaled from the competitive tier list.']));
 export const starterPlayers = [
   ...engineRoster.map(([id,name,country,start])=>{
     const q=Math.max(0,Math.min(1,(start-800)/2800)), lift=base=>Math.round(40+(base-40)*q);
     return {...bot(id,name,country,colors[id.length%colors.length],start,'Tactical','',{}),fixed:true,engine:true,llm:engineLlms.has(id),
       attrs:{...attributesForStyle('Tactical'),calculation:lift(99),consistency:lift(96),tactics:lift(95),positional:lift(95),resistance:lift(99)}};
+  }),
+  ...smashRoster.map(([id,name,start,style,text],index)=>{
+    const q=Math.max(0,Math.min(1,(start-800)/2800)), base=attributesForStyle(style);
+    return {...bot(id,name,'JP',colors[index%colors.length],start,style,text+' Super Smash Bros. Melee character; Elo is an estimate scaled from the competitive tier list.',{}),
+      fixed:true,engine:true,melee:true,attrs:Object.fromEntries(Object.entries(base).map(([key,value])=>[key,Math.min(99,Math.round(value*(.55+q*.6)))]))};
   }),
   ...fixedRoster.map(([id,name,country,start,style,attrs], index)=>({
     ...bot(id,name,country,colors[index%colors.length],start,style,'',attrs),fixed:true

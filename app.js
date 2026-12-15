@@ -1,9 +1,9 @@
 import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
-  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats} from './core.js?v=elo-7';
+  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats} from './core.js?v=elo-8';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-27';
-import { newGame } from './core.js?v=elo-7';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-28';
+import { newGame } from './core.js?v=elo-8';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-3';
 import {createWatchRoom} from './watch.js?v=live-11';
@@ -52,7 +52,7 @@ function restoreState() {
         }
         saved.players.unshift(...added);
         // Characters named after a known engine (e.g. "Stockfish 19") are AIs: fixed, CPU-marked, no Ranked twin.
-        const engineWords=new Set(starterPlayers.filter(p=>p.engine).map(p=>p.name.toLowerCase().split(/[\s-]/)[0]));
+        const engineWords=new Set(starterPlayers.filter(p=>p.engine&&!p.melee).map(p=>p.name.toLowerCase().split(/[\s-]/)[0]));
         for (const player of saved.players) if (player.type==='bot' && !player.rankedOf && !player.engine && engineWords.has(player.name.toLowerCase().split(/[\s-]/)[0])) {player.engine=true; player.fixed=true;}
         for (const player of saved.players) { const s=starterPlayers.find(p=>p.id===player.id&&p.engine); if (s) player.country=s.country; }
         const engineIds=new Set(saved.players.filter(p=>p.engine).map(p=>p.id));
@@ -822,7 +822,7 @@ function beginJob(name, pairs, control, rated, event='') {
 // Two championships always exist: Ranked characters (Elo moves) and AI engines (fixed scores).
 const standing = [
   {key:'ranked',title:'Ranked Championship',rated:true,pool:()=>state.players.filter(p=>p.rankedOf&&!state.players.find(b=>b.id===p.rankedOf)?.engine&&!p.archived)},
-  {key:'engines',title:'Engine Championship',rated:false,pool:()=>state.players.filter(p=>p.engine&&!p.archived).sort((x,y)=>y.start-x.start)}
+  {key:'engines',title:'Engine Championship',rated:false,pool:()=>state.players.filter(p=>p.engine&&!p.melee&&!p.archived).sort((x,y)=>y.start-x.start)}
 ];
 const eventDone = event => event.pairings.every(pair=>state.games.some(game=>game.event===event.id&&game.pairing===pair.id));
 function ensureStanding() {

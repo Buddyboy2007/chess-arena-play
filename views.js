@@ -1,7 +1,7 @@
 import {styleMeters} from './playstyles.js?v=styles-2';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {engineBios, engineOrigins, engineLogos, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js?v=elo-7';
+import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js?v=elo-8';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
@@ -31,7 +31,7 @@ function engineLogo(player) {
   return 'data:image/svg+xml;utf8,'+encodeURIComponent(svg);
 }
 const engineInitials = name => { const words=name.replace(/[^A-Za-z0-9 ]/g,'').trim().split(/\s+/); return (words.length>1?words.map(w=>w[0]).join(''):name.slice(0,2)).slice(0,3); };
-const logoIds = new Set(engineLogos);
+const logoIds = new Set([...engineLogos,...smashIds]);
 export function avatar(player, classes = '') {
   const color = /^#[0-9a-f]{6}$/i.test(player.color) ? player.color : '#754bec';
   const image = /^data:image\/(?:png|webp|jpeg);base64,[a-z0-9+/=]+$/i.test(player.image || '') ? player.image : '';
