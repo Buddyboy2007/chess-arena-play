@@ -327,3 +327,7 @@ dialog.game-over .dialog-head .icon-btn{position:absolute;right:10px;top:12px;ba
 .elo-box{background:var(--soft);border-radius:10px;padding:12px 14px;display:grid;gap:6px;justify-items:start;border:2px solid transparent}
 .elo-box.current{border-color:#81b64c}.elo-box span{color:var(--muted);font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 .elo-box strong{font-size:30px;font-variant-numeric:tabular-nums;line-height:1}.elo-box small{color:var(--muted)}
+
+.avatar.cpu{position:relative;overflow:visible}.avatar.cpu>img{width:100%;height:100%;border-radius:inherit;display:block}
+.cpu-mark{position:absolute;right:-5px;bottom:-5px;background:#262421;color:#81b64c;font:800 8px/1 Arial,sans-serif;letter-spacing:.04em;padding:2px 3px;border-radius:3px;border:1px solid #81b64c;font-style:normal}
+.avatar.tiny .cpu-mark{display:none}

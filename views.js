@@ -21,12 +21,23 @@ const isoCodes = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF
 export const countryCodes = ['XX', ...isoCodes.sort((a,b) => countryName(a).localeCompare(countryName(b)))];
 export const countryOptions = selected => countryCodes.map(code=>option(code,flag(code)+' '+countryName(code),selected)).join('');
 export const initials = name => name.trim().split(/\s+/).slice(0,2).map(word => Array.from(word)[0]).join('').toUpperCase().slice(0,3);
+// AI engines get a generated emblem (chip with the engine's initials) and a CPU mark.
+function engineLogo(player) {
+  let hash=0; for (const ch of player.name) hash=(hash*31+ch.charCodeAt(0))>>>0;
+  const hue=hash%360, text=esc(engineInitials(player.name));
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl('+hue+',62%,38%)"/><stop offset="1" stop-color="hsl('+((hue+40)%360)+',70%,22%)"/></linearGradient></defs>'+
+    '<rect width="64" height="64" rx="10" fill="url(#g)"/><g stroke="#ffffffcc" stroke-width="3" stroke-linecap="round">'+[14,25,36,47].map(n=>'<path d="M'+n+' 4v7M'+n+' 53v7M4 '+n+'h7M53 '+n+'h7"/>').join('')+'</g>'+
+    '<rect x="13" y="13" width="38" height="38" rx="6" fill="#0d1220" stroke="#ffffff99" stroke-width="2"/><text x="32" y="39" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="'+(text.length>2?15:19)+'" fill="#fff">'+text+'</text></svg>';
+  return 'data:image/svg+xml;utf8,'+encodeURIComponent(svg);
+}
+const engineInitials = name => { const words=name.replace(/[^A-Za-z0-9 ]/g,'').trim().split(/\s+/); return (words.length>1?words.map(w=>w[0]).join(''):name.slice(0,2)).slice(0,3); };
 export function avatar(player, classes = '') {
   const color = /^#[0-9a-f]{6}$/i.test(player.color) ? player.color : '#754bec';
   const image = /^data:image\/(?:png|webp|jpeg);base64,[a-z0-9+/=]+$/i.test(player.image || '') ? player.image : '';
   const portrait = portraitInfo(player.portrait);
   const provided = portrait ? '<span class="art" style="background-image:url(\''+asset(portrait.path)+'\');background-size:'+portrait.sizing+';background-position:'+portrait.position+'"></span>' : esc(initials(player.name));
-  return '<span class="avatar '+classes+'" aria-hidden="true" style="--avatar:'+color+'">'+(image ? '<img src="'+image+'" alt="">' : provided)+'</span>';
+  if (player.engine && !image) return '<span class="avatar cpu '+classes+'" aria-hidden="true" style="--avatar:'+color+'"><img src="'+engineLogo(player)+'" alt=""><i class="cpu-mark">CPU</i></span>';
+  return '<span class="avatar '+(player.engine?'cpu ':'')+classes+'" aria-hidden="true" style="--avatar:'+color+'">'+(image ? '<img src="'+image+'" alt="">' : provided)+(player.engine?'<i class="cpu-mark">CPU</i>':'')+'</span>';
 }
 export const option = (value,label,selected) => '<option value="'+esc(value)+'"'+(value === selected?' selected':'')+'>'+esc(label)+'</option>';
 export const controlOptions = selected => Object.entries(presets).map(([id,[name,sec,inc]])=>option(id,name+(sec === null ? '' : ' · '+(sec>=60?sec/60+'m':sec+'s')+(inc?' + '+inc+'s':'')),selected)).join('');
@@ -103,7 +114,7 @@ function seatBar(state, game, color, board, bottom = false) {
   const time = turn ? remaining(game,color) : game.clocks[color];
   return '<div class="player-bar '+(bottom?'bottom':'')+'">'+avatar(player)+'<div class="player-copy"><strong>'+
     '<span class="name">'+esc(player.name)+'</span><span class="flag" title="'+esc(countryName(player.country))+'">'+flag(player.country)+'</span></strong>'+
-    '<div class="player-meta">'+(player.type==='bot'?'Arena bot':'Human')+' <span aria-hidden="true">·</span> '+fmt(rating)+' Elo'+(player.fixed?' · Fixed':player.rankedOf?' · Ranked':'')+'</div></div>'+
+    '<div class="player-meta">'+(player.engine?'AI · CPU':player.type==='bot'?'Arena bot':'Human')+' <span aria-hidden="true">·</span> '+fmt(rating)+' Elo'+(player.fixed?' · Fixed':player.rankedOf?' · Ranked':'')+'</div></div>'+
     '<time data-clock="'+color+'" class="clock '+(turn?'active ':'')+(time!==null&&time<15000?'low':'')+'">'+clockText(time)+'</time></div>';
 }
 function gradeTag(grade, compact = false) {
