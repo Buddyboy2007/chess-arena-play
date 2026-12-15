@@ -394,7 +394,7 @@ dialog.game-over .dialog-head .icon-btn{position:absolute;right:10px;top:12px;ba
 .intent-side{border-left:4px solid var(--pc);padding:6px 10px;background:var(--soft);border-radius:8px}
 .intent-side h3{display:flex;flex-direction:column;font-size:14px;margin:0 0 4px}.intent-side h3 i{display:none}.intent-side h3 small{font-weight:600;font-size:11px;color:var(--pc)}
 .intent-side p{margin:3px 0;font-size:12px;line-height:1.35;color:var(--muted)}.intent-side p b{display:inline-block;min-width:92px;color:var(--ink,inherit);font-weight:700}
-@media(min-width:700px){.board-area{max-width:60%;margin-inline:auto}}
+@media(min-width:700px){.board-area{max-width:54%;margin-inline:auto}}
 .seat-preview{min-height:96px;font-size:16px}.seat-preview strong{font-size:18px}
 .seat-art .avatar.big{width:72px;height:72px}
 .seat-record{font-size:14px}.seat-stats{gap:10px;margin-top:6px}.seat-stat{font-size:12px;gap:3px}.seat-stat i{height:6px}
