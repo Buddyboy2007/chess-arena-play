@@ -226,3 +226,77 @@ dialog{width:min(620px,calc(100% - 28px));max-height:calc(100dvh - 38px);overflo
 @keyframes calloutRise{0%{opacity:0;transform:translate(-50%,-60%) scale(.6)}12%{opacity:1;transform:translate(-50%,-100%) scale(1.08)}22%{transform:translate(-50%,-100%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-140%)}}
 @keyframes flashSq{from{filter:brightness(1.6)}to{filter:none}}
 @media (prefers-reduced-motion:reduce){.square-cell>.grade,.square-cell>.callout,.square-cell.last{animation:none}.square-cell>.callout{opacity:0}}
+
+/* ===== chess.com-style skin ===== */
+:root,:root[data-theme=dark]{color-scheme:dark;--page:#161512;--paper:#262421;--soft:#2f2c28;--line:#3a3733;--text:#f4f2ee;--muted:#bab6ae;--faint:#8f8b83;--accent:#81b64c;--accent-strong:#9acd62;--tint:#34402a;--green:#a3d16f;--good:#2a3a22;--danger:#ff7b72;--shadow:0 2px 0 #0006;font-family:"Segoe UI",Inter,system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light;--page:#edebe9;--paper:#fff;--soft:#f6f5f3;--line:#dcdad6;--text:#262421;--muted:#5f5b55;--faint:#8a857d;--accent:#5d9948;--accent-strong:#4b8038;--tint:#e6f0dc;--green:#3d7a2a;--good:#e3f0d8;--danger:#c4352b;--shadow:0 2px 0 #0000001a}
+h1{letter-spacing:-.03em;font-weight:800}
+.sidebar{background:#211f1c;border-right:0}
+:root[data-theme=light] .sidebar{background:#2b2926}
+.sidebar .nav-link{color:#c3bfb7;border-radius:6px;font-weight:650}
+.sidebar .nav-link:hover{background:#34312d;color:#fff}
+.sidebar .nav-link.active{background:#3b3834;color:#fff;box-shadow:inset 3px 0 0 #81b64c}
+.sidebar .nav-link.active .ico{color:#81b64c}
+.sidebar .brand,.sidebar .nav-caption,.sidebar .sidebar-foot{color:#e8e5df}
+.sidebar .nav-caption{color:#8f8b83}.sidebar .sidebar-foot{border-color:#3a3733}
+.brand-mark{background:#81b64c;box-shadow:0 3px 0 #4e7a2a}
+.topbar{background:#211f1c;border-bottom:1px solid #000;color:#e8e5df}
+.topbar .icon-btn{color:#c3bfb7}.topbar .icon-btn:hover:not(:disabled){background:#34312d;color:#fff}
+.card{border-radius:8px;border:0;box-shadow:0 2px 0 #00000055}
+.button{border-radius:8px;border:0;background:#3b3834;color:#f4f2ee;font-weight:750;box-shadow:0 3px 0 #0006;min-height:42px}
+:root[data-theme=light] .button{background:#e8e6e2;color:#262421;box-shadow:0 3px 0 #bdb9b2}
+.button:hover:not(:disabled){background:#46423d;filter:none}
+:root[data-theme=light] .button:hover:not(:disabled){background:#dedbd6}
+.button.primary{background:#81b64c;color:#fff;box-shadow:0 4px 0 #4e7a2a;font-size:15px;text-shadow:0 1px 0 #0003}
+.button.primary:hover:not(:disabled){background:#95c75f}
+.button.primary:active:not(:disabled){transform:translateY(2px);box-shadow:0 2px 0 #4e7a2a}
+.button.soft{background:#34402a;color:#a3d16f}
+.pill.violet{background:var(--tint);color:var(--accent)}
+.board-card{padding:12px 14px 8px;background:#262421}
+.board{border-radius:4px;box-shadow:0 0 0 1px #0007}
+.player-bar{background:transparent;min-height:50px}
+.clock{background:#1d1b19;color:#fff;border:0;border-radius:4px;font-size:24px;font-weight:700;min-width:96px;text-align:right;padding:7px 12px;font-family:"Roboto Mono",ui-monospace,monospace}
+:root[data-theme=light] .clock{background:#e8e6e2;color:#262421}
+.clock.active{background:#fff;color:#262421}
+:root[data-theme=dark] .clock.active{background:#f4f2ee;color:#1d1b19}
+.clock.low{background:#8a2a22;color:#fff}
+.avatar{border-radius:4px;border-width:0}
+.player-copy strong{font-size:15px}
+.tabs{padding:0;gap:0;background:#211f1c;border-radius:8px 8px 0 0;border:0}
+:root[data-theme=light] .tabs{background:#2b2926}
+.tabs button{flex:1;padding:13px 0;color:#a9a59d;font-weight:700;border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:#fff;border-bottom-color:#81b64c;background:#2c2a26}
+.move-list{height:210px}
+.move-head{background:#211f1c;color:#a9a59d}
+.move-row:nth-child(odd){background:transparent}.move-row:nth-child(even){background:#00000018}
+.move-row button{font-weight:750;font-size:13px;border-radius:3px}
+.move-row button.current,.move-row button:hover{background:#4b4843;color:#fff}
+.replay .icon-btn{width:46px;height:36px;background:#34312d;color:#e8e5df;border-radius:6px}
+.replay .icon-btn:hover:not(:disabled){background:#46423d;color:#fff}
+.replay .run-replay{background:#81b64c;color:#fff}
+.eval-rail{border-radius:3px;background:#403d39;border:0}.eval-rail span{background:#f4f2ee}
+.eval-rail b{color:#262421}
+.square-cell.last{box-shadow:inset 0 0 0 100px #f5f68266}
+.square-cell.legal::after{background:#0000002e}
+.square-cell.legal.occupied::after{background:none;border:5px solid #0000002e;width:92%}
+.square-cell.check{background:radial-gradient(circle,#ff2f2f 0,#e63b3b99 45%,transparent 72%)!important}
+.review-strip{background:#2f2c28;border:0;border-radius:6px}
+.opening-box{background:#2f2c28;border:0;border-radius:6px}
+.jump:hover,.person-card:hover{outline:2px solid #81b64c;border-color:transparent}
+.stat-set>div{background:#2f2c28}:root[data-theme=light] .stat-set>div{background:#f6f5f3}
+th{background:#211f1c;color:#bab6ae}:root[data-theme=light] th{background:#e8e6e2;color:#262421}
+input,select,textarea{border-radius:6px;background:#1d1b19;border-color:#3a3733;color:#f4f2ee}
+:root[data-theme=light] input,:root[data-theme=light] select,:root[data-theme=light] textarea{background:#fff;border-color:#cfccc6;color:#262421}
+input:focus,select:focus,textarea:focus{outline:2px solid #81b64c;outline-offset:0}
+input[type=checkbox],input[type=range]{accent-color:#81b64c}
+dialog{border-radius:10px;border:0}
+.board-area{grid-template-columns:18px minmax(0,1fr)}
+@media(min-width:1100px){.match-grid{grid-template-columns:minmax(0,1.45fr) minmax(300px,.8fr)}main{max-width:1500px}}
+.board-card{background:var(--paper)}
+.review-strip,.opening-box{background:var(--soft)}
+.move-head{background:var(--soft);color:var(--muted)}
+.move-row button.current,.move-row button:hover{background:var(--tint);color:var(--text);box-shadow:inset 0 0 0 1px var(--accent)}
+.replay .icon-btn{background:var(--soft);color:var(--text)}
+.replay .run-replay{background:#81b64c;color:#fff}
+.eval-rail{background:#403d39}
+.stat-set>div{background:var(--soft)}
