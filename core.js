@@ -322,7 +322,8 @@ const rankedRatingResets = new Map([['greenimp-ranked',{elo:781,revision:1}]]);
 const usesHistoricRatingFloor = player => /magnus|cristobal|rodrigo/i.test(player.name);
 export function ratingStats(state, player, control, pool) {
   const games = state.games.filter(game => game.white.id === player.id || game.black.id === player.id);
-  const matching = games.filter(game => (!control || game.control === control) && (!pool || poolFor(game) === pool));
+  // Bots play the Arena at classical but are shown at rapid: one rating and record per bot, whatever the time control.
+  const matching = games.filter(game => (!control || player.type === 'bot' || game.control === control) && (!pool || poolFor(game) === pool));
   const matchingRated = player.fixed ? [] : matching.filter(game => game.changes?.[player.id]);
   const live = player.rankedOf ? state.liveRatings?.[player.id] : null;
   const changes=matchingRated.map(game=>game.changes[player.id]);
