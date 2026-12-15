@@ -132,7 +132,7 @@ export function timeoutResult(board) {
 export function ratingStats(state, player, control, pool) {
   const games = state.games.filter(game => game.white.id === player.id || game.black.id === player.id);
   const matching = games.filter(game => (!control || game.control === control) && (!pool || poolFor(game) === pool));
-  const matchingRated = player.fixed ? [] : matching.filter(game => game.changes?.[player.id]);
+  const matchingRated = matching.filter(game => game.changes?.[player.id]);
   const progress = matchingRated.map(game => game.changes[player.id].after);
   const wins = matching.filter(game => scoreOf(game.result, game.white.id === player.id ? 'w' : 'b') === 1).length;
   const draws = matching.filter(game => game.result === '1/2-1/2').length;
@@ -146,7 +146,7 @@ export function recordGame(state, game, result, reason, now = Date.now()) {
   game.reason = reason;
   game.finished = new Date(now).toISOString();
   game.changes = {};
-  if (game.rated && game.white.id !== game.black.id && !(game.white.fixed && game.black.fixed)) {
+  if (game.rated && game.white.id !== game.black.id) {
     const w = ratingStats(state, game.white, game.control, poolFor(game));
     const b = ratingStats(state, game.black, game.control, poolFor(game));
     const expected = 1 / (1 + 10**((b.rating-w.rating)/400));
@@ -156,8 +156,6 @@ export function recordGame(state, game, result, reason, now = Date.now()) {
       [game.white.id]:{before:w.rating,after:Math.max(100,Math.round(w.rating+k(w)*diff))},
       [game.black.id]:{before:b.rating,after:Math.max(100,Math.round(b.rating-k(b)*diff))},
     };
-    if (game.white.fixed) delete game.changes[game.white.id];
-    if (game.black.fixed) delete game.changes[game.black.id];
   }
   state.games.push(structuredClone(game));
   return true;

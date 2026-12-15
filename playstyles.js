@@ -1,4 +1,4 @@
-import {defaultAttributes, simpleAttributes} from './core.js?v=forest-3';
+import {defaultAttributes, simpleAttributes} from './core.js?v=elo-1';
 
 const presets = {
   Balanced: {},
