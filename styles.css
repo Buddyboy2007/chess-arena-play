@@ -291,7 +291,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #81b64c;outline-offset
 input[type=checkbox],input[type=range]{accent-color:#81b64c}
 dialog{border-radius:10px;border:0}
 .board-area{grid-template-columns:18px minmax(0,1fr)}
-@media(min-width:1100px){.match-grid{grid-template-columns:minmax(0,1.3fr) minmax(300px,.85fr)}main{max-width:none}}
+@media(min-width:1100px){.match-grid{grid-template-columns:minmax(0,1.1fr) minmax(300px,.9fr)}main{max-width:none}}
 .board-card{background:var(--paper)}
 .review-strip,.opening-box{background:var(--soft)}
 .move-head{background:var(--soft);color:var(--muted)}
