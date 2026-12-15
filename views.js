@@ -1,4 +1,5 @@
 import {styleMeters,attributesForStyle} from './playstyles.js?v=styles-2';
+import {imageSrc} from './images.js?v=img-1';
 import {sideIntents} from './intents.js?v=intent-1';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
@@ -32,14 +33,29 @@ function engineLogo(player) {
   return 'data:image/svg+xml;utf8,'+encodeURIComponent(svg);
 }
 const engineInitials = name => { const words=name.replace(/[^A-Za-z0-9 ]/g,'').trim().split(/\s+/); return (words.length>1?words.map(w=>w[0]).join(''):name.slice(0,2)).slice(0,3); };
-const logoIds = new Set([...engineLogos,...smashIds]);
+const logoIds = new Set(engineLogos);
+// Every character without a picture gets a generated portrait badge (cached, so it is built once).
+const badgeCache = new Map();
+function badgeArt(player,color) {
+  const key=player.id+'|'+player.name+'|'+color;
+  let url=badgeCache.get(key);
+  if (url) return url;
+  let hash=0; for (const ch of player.name) hash=(hash*31+ch.charCodeAt(0))>>>0;
+  const shape=hash%3, text=esc(initials(player.name));
+  const star=shape===0?'<path d="M32 6l6 14 15 1-11 10 4 15-14-8-14 8 4-15-11-10 15-1z" fill="#ffffff22"/>':shape===1?'<circle cx="32" cy="32" r="24" fill="none" stroke="#ffffff30" stroke-width="5"/>':'<path d="M32 4l26 28-26 28L6 32z" fill="#ffffff22"/>';
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><radialGradient id="g" cx=".3" cy=".25" r="1"><stop offset="0" stop-color="'+color+'"/><stop offset="1" stop-color="#0d1220"/></radialGradient></defs><rect width="64" height="64" fill="url(#g)"/>'+star+
+    '<text x="32" y="41" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="'+(text.length>2?21:26)+'" fill="#fff" stroke="#00000055" stroke-width="1">'+text+'</text></svg>';
+  url='data:image/svg+xml;utf8,'+encodeURIComponent(svg);
+  badgeCache.set(key,url);
+  return url;
+}
 export function avatar(player, classes = '') {
   const color = /^#[0-9a-f]{6}$/i.test(player.color) ? player.color : '#754bec';
-  const image = /^data:image\/(?:png|webp|jpeg);base64,[a-z0-9+/=]+$/i.test(player.image || '') ? player.image : '';
+  const image = imageSrc(player.image);
   const portrait = portraitInfo(player.portrait);
   const provided = portrait ? '<span class="art" style="background-image:url(\''+asset(portrait.path)+'\');background-size:'+portrait.sizing+';background-position:'+portrait.position+'"></span>' : esc(initials(player.name));
-  if (player.engine && !image) return '<span class="avatar cpu '+classes+'" aria-hidden="true" style="--avatar:'+color+'"><img src="'+(logoIds.has(player.id)?asset('ai/'+player.id+'.png'):engineLogo(player))+'" alt="" onerror="this.onerror=null;this.src=this.dataset.f" data-f="'+engineLogo(player)+'"><i class="cpu-mark">'+(player.llm?'LLM':'CPU')+'</i></span>';
-  return '<span class="avatar '+(player.engine?'cpu ':'')+classes+'" aria-hidden="true" style="--avatar:'+color+'">'+(image ? '<img src="'+image+'" alt="">' : provided)+(player.engine?'<i class="cpu-mark">'+(player.llm?'LLM':'CPU')+'</i>':'')+'</span>';
+  if (player.engine && !image && logoIds.has(player.id) || player.engine && !image && !smashIds.includes(player.id)) return '<span class="avatar cpu '+classes+'" aria-hidden="true" style="--avatar:'+color+'"><img src="'+(logoIds.has(player.id)?asset('ai/'+player.id+'.png'):engineLogo(player))+'" alt="" onerror="this.onerror=null;this.src=this.dataset.f" data-f="'+engineLogo(player)+'"><i class="cpu-mark">'+(player.llm?'LLM':'CPU')+'</i></span>';
+  return '<span class="avatar '+(player.engine?'cpu ':'')+classes+'" aria-hidden="true" style="--avatar:'+color+'">'+(image ? '<img src="'+image+'" alt="" decoding="async">' : portrait ? provided : '<img src="'+badgeArt(player,color)+'" alt="" decoding="async">')+(player.engine?'<i class="cpu-mark">'+(player.llm?'LLM':'CPU')+'</i>':'')+'</span>';
 }
 export const option = (value,label,selected) => '<option value="'+esc(value)+'"'+(value === selected?' selected':'')+'>'+esc(label)+'</option>';
 export const controlOptions = selected => Object.entries(presets).map(([id,[name,sec,inc]])=>option(id,name+(sec === null ? '' : ' · '+(sec>=60?sec/60+'m':sec+'s')+(inc?' + '+inc+'s':'')),selected)).join('');

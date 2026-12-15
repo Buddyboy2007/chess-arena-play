@@ -1,4 +1,4 @@
-const {app, BrowserWindow, protocol, net, shell, Menu} = require('electron');
+const {app, BrowserWindow, protocol, net, shell, Menu, session} = require('electron');
 const path = require('path');
 const {pathToFileURL} = require('url');
 
@@ -13,6 +13,11 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  // The community roster (pictures included) must be readable from the app's own origin.
+  session.defaultSession.webRequest.onHeadersReceived({urls:['https://chessbrawl-roster-4644hk.claywaffle4.chatgpt.site/*']},(details,callback)=>{
+    const headers={...details.responseHeaders,'Access-Control-Allow-Origin':['*'],'Access-Control-Allow-Headers':['*'],'Access-Control-Allow-Methods':['GET,PUT,DELETE,OPTIONS']};
+    callback({responseHeaders:headers});
+  });
   const root = path.join(__dirname, 'site');
   protocol.handle('chessbrawl', request => {
     const url = new URL(request.url);

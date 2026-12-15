@@ -2,12 +2,13 @@ import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initia
   terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, tier, poolFor} from './core.js?v=elo-8';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-32';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-34';
 import { newGame } from './core.js?v=elo-8';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-5';
 import {createWatchRoom} from './watch.js?v=live-13';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-2';
+import {storeImage, externalize, imageData, inlineImages} from './images.js?v=img-1';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js?v=rank-1';
 
 const root = document.querySelector('#shell');
@@ -89,8 +90,10 @@ function restoreState() {
 const forestLink = new URLSearchParams(location.search).get('board')==='forest';
 state = applyForestRelease(restoreState(),forestLink);
 rules = loadGame(state.live);
+externalize(state.players);
 function save() {
   try {
+    externalize(state.players);
     localStorage.setItem(storageKey,JSON.stringify(state));
   } catch {
     toast('Browser storage is full or unavailable. Export a backup in Settings.');
@@ -321,7 +324,7 @@ async function syncCharacter(player,shouldPublish) {
   if (shouldPublish) {
     player.publishKey ||= makePublishKey();
     save();
-    await publishCharacter(player,player.publishKey);
+    await publishCharacter({...player,image:imageData(player.image)},player.publishKey);
     player.public=true;
   } else {
     if (!player.publishKey) return;
@@ -1129,7 +1132,7 @@ const actions = {
     } else beginJob(event.name,pairs,event.control,event.rated,event.id);
   },
   'import-pgn':()=>modal('Import a PGN','<form data-form="pgn"><label>Paste one completed or partial game<textarea name="text" required rows="6" spellcheck="false"></textarea></label>'+cancelFooter('Import replay')+'</form>'),
-  'backup':()=>download('chessbrawl-backup.json',JSON.stringify(state,null,2),'application/json'),
+  'backup':()=>download('chessbrawl-backup.json',JSON.stringify(inlineImages(state),null,2),'application/json'),
   'restore':()=>modal('Import a backup','<p class="dialog-desc">Importing replaces this browser’s workspace. Export a copy first if you want to keep it.</p><form data-form="restore"><label>Backup file<input name="file" type="file" accept="application/json,.json" required></label>'+cancelFooter('Replace workspace')+'</form>'),
 };
 document.addEventListener('click',event=>{
@@ -1211,7 +1214,7 @@ const formActions = {
     const start=existing?.start ?? Number(data.get('start'));
     if (!Number.isInteger(start)||start<100||start>5000) throw Error('Starting Elo must be between 100 and 5000.');
     const upload=data.get('image');
-    const image=upload?.size ? await resizeImage(upload) : data.has('removeImage')?'':existing?.image||'';
+    const image=upload?.size ? storeImage(await resizeImage(upload)) : data.has('removeImage')?'':existing?.image||'';
     const kind=existing?null:data.get('kind');
     const type=existing?.type||(kind==='player'?'human':'bot');
     const engine=existing?!!existing.engine:kind==='ai';
@@ -1318,8 +1321,10 @@ watchRoom=createWatchRoom(playerById,renderWatchRoom);
 render();
 setInterval(()=>{if (route==='arena'&&!document.hidden) watchRoom.tick();},5000);
 refreshCommunity();
-window.addEventListener('focus',refreshCommunity);
-setInterval(()=>{if (!document.hidden) refreshCommunity();},30000);
+let lastCommunity=Date.now();
+const refreshSoon=()=>{if (Date.now()-lastCommunity<90000) return;lastCommunity=Date.now();refreshCommunity();};
+window.addEventListener('focus',refreshSoon);
+setInterval(()=>{if (!document.hidden) refreshSoon();},60000);
 if (!state.live.result && state.live.turnStarted!==null) {tick();scheduleAI();}
 else if (state.job?.running) advanceJob();
 hideJunk();
