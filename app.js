@@ -953,8 +953,13 @@ function keepRunning() {
   const elo=id=>{const p=playerById(id);return p?ratingStats(state,p,null,null).rating:1200;};
   const last=state.live?.result?(elo(state.live.white.id)+elo(state.live.black.id))/2:null;
   // Arena matches are their own ranked pairings; championships and tournaments never play on this board.
-  const pool=matchPlayers(true).filter(player=>player.type==='bot'&&!player.archived);
+  // Alternate forever: one ranked match (Elo moves, never engines), then one fixed match (Melee characters only).
+  const fixedTurn=localStorage.getItem('chess-arena-next')==='fixed';
+  const pool=fixedTurn
+    ? visiblePlayers().filter(player=>player.melee&&player.type==='bot'&&!player.archived)
+    : matchPlayers(true).filter(player=>player.type==='bot'&&!player.archived&&!state.players.find(base=>base.id===player.rankedOf)?.engine);
   if (pool.length<2) return;
+  localStorage.setItem('chess-arena-next',fixedTurn?'ranked':'fixed');
   const target=last===null?elo(pool[Math.floor(Math.random()*pool.length)].id):last;
   const first=pool[Math.floor(Math.random()*pool.length)];
   const rivals=pool.filter(player=>player.id!==first.id&&player.id.replace(/-ranked$/,'')!==first.id.replace(/-ranked$/,''))
@@ -963,7 +968,7 @@ function keepRunning() {
   if (!second) return;
   const [white,black]=Math.random()<.5?[first,second]:[second,first];
   stopPending();
-  state.job={name:'Ranked match',pairs:[{id:uid(),white:white.id,black:black.id,gameId:null}],index:0,control:'classical',rated:true,event:'',arena:true,running:true};
+  state.job={name:fixedTurn?'Fixed match':'Ranked match',pairs:[{id:uid(),white:white.id,black:black.id,gameId:null}],index:0,control:'classical',rated:!fixedTurn,event:'',arena:true,running:true};
   advanceJob();
   render();
 }
