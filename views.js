@@ -220,7 +220,7 @@ export function matchPage(state, ui, game, rules, page) {
   const status = game.result?'Completed':running?'In progress':game.moves.length?'Paused':'Ready';
   return pageHead(title,subtitle,topAction)+'<div class="match-grid"><section class="card board-card '+(ui.zoom?'zoomed':'')+'">'+
     '<div class="board-meta"><strong>'+symbol(isBots?'swords':'user')+' '+(isBots?'AI vs AI':game.white.type===game.black.type?'Local two-player':'Human vs AI')+'</strong><div>'+
-    (page==='arena'&&isBots?'<button type="button" class="button '+(state.autoMain!==false?'primary':'soft')+' auto-toggle" data-action="toggle-auto-main" aria-pressed="'+(state.autoMain!==false)+'" title="On: when this match ends, another ranked match with a similar Elo starts, forever. Off: stop after this match.">Auto: '+(state.autoMain!==false?'On':'Off')+'</button> ':'')+
+    (page==='arena'?'<button type="button" class="button '+(state.autoMain!==false?'primary':'soft')+' auto-toggle" data-action="toggle-auto-main" aria-pressed="'+(state.autoMain!==false)+'" title="On: when this match ends, another ranked match with a similar Elo starts, forever. Off: stop after this match.">Auto: '+(state.autoMain!==false?'On':'Off')+'</button> ':'')+
     (running?'<span class="pill live"><span class="status-dot"></span>Live</span>':pill(status))+
     pill(presets[game.control][0]+(presets[game.control][1]===null?'':' '+(presets[game.control][1]<60?presets[game.control][1]+'s':presets[game.control][1]/60+'+'+presets[game.control][2])))+
     '</div></div>'+seatBar(state,game,ui.flip?'w':'b',rules)+boardView(ui,display,state.palette,humanTurn)+seatBar(state,game,ui.flip?'b':'w',rules,true)+
