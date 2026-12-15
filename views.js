@@ -3,7 +3,7 @@ import {imageSrc} from './images.js?v=img-2';
 import {sideIntents} from './intents.js?v=intent-1';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf, ARCHIVE_TABS, archiveCategory, matchDiff} from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p';
+import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf, ARCHIVE_TABS, archiveCategory, matchDiff} from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
@@ -114,6 +114,7 @@ function boardView(ui, display, palette, humanTurn, watch = false, boardLabel = 
       if ((x+y)%2) cls.push('dark');
       if (piece) cls.push('occupied');
       if (move && (move.from===square || move.to===square)) cls.push('last');
+      if (move?.to===square && move.grade) cls.push('g-'+move.grade);
       if (destinations.has(square)) cls.push('legal');
       if (piece?.type==='k' && piece?.color===board.turn() && board.isCheck()) cls.push('check');
       const label = square+(piece?' '+(piece.color==='w'?'White':'Black')+' '+names[piece.type]:'');
@@ -201,7 +202,7 @@ function matchDetails(game, ui, display, currentBoard, readOnly) {
     '<div class="review-strip" aria-live="polite"><div>'+gradeTag(latestMove.grade)+' <strong>'+esc(latestMove.san)+'</strong></div><span>'+esc(gradeLabels[latestMove.grade][2])+'</span></div>' :
     '<div class="review-strip idle">Move grades appear here as you play.</div>';
   const footer = result ? '<p class="note"><strong>'+esc(result)+' · '+esc(game.reason)+'</strong>'+(changes?'<br>'+changes+' Elo':'')+'</p>' :
-    readOnly ? '' : isBots ? '<div class="match-actions">'+btn('run',enabled?'Pause match':'Run match',enabled?'pause':'play','primary')+
+    readOnly||game.liveFeed ? '' : isBots ? '<div class="match-actions">'+btn('run',enabled?'Pause match':'Run match',enabled?'pause':'play','primary')+
       btn('step','', 'skip-forward','btn-square','aria-label="Play one AI move" title="Play one AI move"')+'</div>' :
     '<div class="match-actions">'+(claimable(currentBoard)?btn('draw-claim','Claim draw',null,'soft'):'')+btn('draw-offer','Offer draw',null,'')+
       btn('resign','Resign','flag','danger')+'</div>';
@@ -244,27 +245,28 @@ function jump(title,desc,icon,action) {
 }
 export function matchPage(state, ui, game, rules, page) {
   const readOnly = page==='history';
+  const feed = !!game.liveFeed;
   const display = shownGame(game,ui);
   const side = rules.turn()==='w'?game.white:game.black;
   const humanTurn = !readOnly && !game.result && display.ply===game.moves.length && side.type==='human';
   const running = game.turnStarted!==null && !game.result;
   const isBots = game.white.type==='bot' && game.black.type==='bot';
-  const title = readOnly?game.white.name+' vs. '+game.black.name:page==='play'?'Play chess':'AI Arena';
-  const subtitle = readOnly?'Replay every move and review the position.':page==='play'?'Play locally with a friend or face a Chess Bot or an AI.':'Watch your chess bots compete in real time.';
-  const topAction = readOnly?btn('pgn','Download PGN','download','soft'):btn(page==='play'?'new-play':'new-match','New match','plus','primary');
+  const title = (readOnly||feed)?game.white.name+' vs. '+game.black.name:page==='play'?'Play chess':'AI Arena';
+  const subtitle = feed?'Live on the server, 24/7. Use the replay controls to look back.':readOnly?'Replay every move and review the position.':page==='play'?'Play locally with a friend or face a Chess Bot or an AI.':'Watch your chess bots compete in real time.';
+  const topAction = feed?'':readOnly?btn('pgn','Download PGN','download','soft'):btn(page==='play'?'new-play':'new-match','New match','plus','primary');
   const status = game.result?'Completed':running?'In progress':game.moves.length?'Paused':'Ready';
   return pageHead(title,subtitle,topAction)+'<div class="match-grid"><section class="card board-card '+(ui.zoom?'zoomed':'')+'">'+
     '<div class="board-meta"><strong>'+symbol(isBots?'swords':'user')+' '+(isBots?'AI vs AI':game.white.type===game.black.type?'Local two-player':'Human vs AI')+'</strong><div>'+
-    ((page==='arena'||(isBots&&!readOnly))?'<button type="button" class="button '+(state.speedrun?'primary':'soft')+' auto-toggle" data-action="toggle-speedrun" aria-pressed="'+!!state.speedrun+'" title="Bot matches play at 1000x speed until you switch this off.">Speedrun: '+(state.speedrun?'On':'Off')+'</button> <button type="button" class="button '+(state.autoMain!==false?'primary':'soft')+' auto-toggle" data-action="toggle-auto-main" aria-pressed="'+(state.autoMain!==false)+'" title="On: when this match ends, another ranked match with a similar Elo starts, forever. Off: stop after this match.">Auto: '+(state.autoMain!==false?'On':'Off')+'</button> ':'')+
+    ((page==='arena'||(isBots&&!readOnly&&!feed))?'<button type="button" class="button '+(state.speedrun?'primary':'soft')+' auto-toggle" data-action="toggle-speedrun" aria-pressed="'+!!state.speedrun+'" title="Bot matches play at 1000x speed until you switch this off.">Speedrun: '+(state.speedrun?'On':'Off')+'</button> <button type="button" class="button '+(state.autoMain!==false?'primary':'soft')+' auto-toggle" data-action="toggle-auto-main" aria-pressed="'+(state.autoMain!==false)+'" title="On: when this match ends, another ranked match with a similar Elo starts, forever. Off: stop after this match.">Auto: '+(state.autoMain!==false?'On':'Off')+'</button> ':'')+
     (running?'<span class="pill live"><span class="status-dot"></span>Live</span>':pill(status))+
     pill(presets[game.control][0]+(presets[game.control][1]===null?'':' '+(presets[game.control][1]<60?presets[game.control][1]+'s':presets[game.control][1]/60+'+'+presets[game.control][2])))+
     '</div></div>'+seatBar(state,game,ui.flip?'w':'b',rules)+boardView(ui,display,state.palette,humanTurn)+seatBar(state,game,ui.flip?'b':'w',rules,true)+
     '<div class="board-foot"><span>'+(game.result ? esc(game.reason) : (rules.turn()==='w'?'White':'Black')+' to move')+(ui.ply!==null&&display.ply<game.moves.length?' · Replay':'')+'</span><div>'+
     iconBtn('board-sound',state.boardSound===false?'Unmute board sounds':'Mute board sounds',state.boardSound===false?'volume-x':'volume-2','aria-pressed="'+(state.boardSound!==false)+'"')+
     iconBtn('flip','Flip board','shuffle')+iconBtn('palette','Change board colors','sliders-horizontal')+iconBtn('fullscreen',ui.zoom?'Exit enlarged board':'Enlarge board',ui.zoom?'x':'expand')+'</div></div></section>'+
-    '<div class="side-stack">'+matchDetails(game,ui,display,rules,readOnly)+intentCard(game,display)+(readOnly?'':state.job?.running?simulationCard(state):miniRank(state,game.control))+'</div></div>'+
+    '<div class="side-stack">'+matchDetails(game,ui,display,rules,readOnly)+intentCard(game,display)+(readOnly||feed?'':state.job?.running?simulationCard(state):miniRank(state,game.control))+'</div></div>'+
     (page==='arena'?'<section id="watch-room" class="card section-card watch-room" aria-label="Live AI matches"></section>':'')+
-    (readOnly?'':'<div class="dashboard-row">'+jump('Simulation queue','Run a series of AI matches','zap','simulate')+jump('Create a player','Design an AI personality','wand-sparkles','go-create')+jump('Match history','Replay completed games','archive','go-history')+'</div>');
+    (readOnly||feed?'':'<div class="dashboard-row">'+jump('Simulation queue','Run a series of AI matches','zap','simulate')+jump('Create a player','Design an AI personality','wand-sparkles','go-create')+jump('Match history','Replay completed games','archive','go-history')+'</div>');
 }
 export function watchRoomView(matches, active, palette, live, follow = null, followGame = null, auto = false) {
   if (!matches.some(match=>match.game)) return '<h2>Live AI matches</h2><p>Preparing matches…</p>';

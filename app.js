@@ -1,15 +1,15 @@
 import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
-  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, rankedEloLocked, rankedEloOverride, tier, poolFor} from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p';
+  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, rankedEloLocked, rankedEloOverride, tier, poolFor} from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, archivePage, tournamentsPage, settingsPage, rivalPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=cat-1-s-a-x-t-e-h-d-k-b-p';
-import { newGame } from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, archivePage, tournamentsPage, settingsPage, rivalPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r';
+import { newGame } from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r';
 import {starterImages} from './starter-images.js?v=1';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-5';
 import {createWatchRoom} from './watch.js?v=live-14';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-2';
-import {mountLiveTournaments} from './tournaments-live.js?v=tour-4';
+import {mountLiveTournaments} from './tournaments-live.js?v=tour-6';
 import {storeImage, externalize, imageData, inlineImages} from './images.js?v=img-2';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js?v=rank-2';
 
@@ -210,8 +210,27 @@ async function loadServerArchive() {
     if (serverGames.length!==had && /^archive|^history/.test(route)) render();
   } catch {}
 }
+let tourGame=null;
+const tourGrades=new Map();
+// The server-side tournament match as an ordinary game object, so it renders and replays like an Arena match.
+function buildTourGame(t,cur,count) {
+  const mk=id=>{const p=playerById(id);return p||{id,name:id,type:'bot',engine:true,style:'Balanced',country:'',start:1200};};
+  const game=newGame(mk(cur.white),mk(cur.black),{control:'unlimited',rated:false,id:'live-'+t.id});
+  game.liveFeed=true;game.event=t.id;
+  const board=new Chess();
+  for (const m of cur.moves.slice(0,count)) {
+    const before=board.fen(), input={from:m.from,to:m.to,promotion:m.promotion};
+    const mv=board.move(input);
+    const key=cur.white+cur.black+cur.start+':'+game.moves.length;
+    if (!tourGrades.has(key)) {let g=null;try {g=gradeMove(before,{...input,san:mv.san});} catch {}tourGrades.set(key,g);}
+    game.moves.push({from:mv.from,to:mv.to,promotion:mv.promotion,san:mv.san,color:mv.color,captured:mv.captured,fen:mv.after,grade:tourGrades.get(key)||undefined});
+  }
+  if (cur.result&&count>=cur.moves.length) {game.result=cur.result;game.reason=cur.reason||'';}
+  return game;
+}
 function findViewGame() {
   const [page,id] = route.split('/');
+  if (page==='tournaments'&&id?.startsWith('live-')&&tourGame) return tourGame;
   return page==='history' && id ? gameById(id) : state.live;
 }
 function resetBoardUI() {
@@ -269,7 +288,7 @@ function render() {
   root.querySelectorAll('canvas[data-points]').forEach(graph);
   if (page==='arena') renderWatchRoom();
   const liveTours=root.querySelector('#live-tours');
-  if (liveTours) mountLiveTournaments(liveTours,{focus:liveTours.dataset.focus||null,lookup:playerById,asset,avatar,meters:styleMeters,tier,rating:p=>rankedEloOverride(p)??state.liveRatings?.[p.id]?.elo??ratingStats(state,p,null,null).rating});
+  if (liveTours) mountLiveTournaments(liveTours,{focus:liveTours.dataset.focus||null,renderDetail:(t,cur,count)=>{tourGame=buildTourGame(t,cur,count);return matchPage(state,ui,tourGame,loadGame(tourGame),'tournaments-live');},lookup:playerById,asset,avatar,meters:styleMeters,tier,rating:p=>rankedEloOverride(p)??state.liveRatings?.[p.id]?.elo??ratingStats(state,p,null,null).rating});
   const creator = root.querySelector('form[data-form=player]');
   if (creator && !creator.elements.color.dataset.initialized) {
     creator.elements.color.value = randomColor();

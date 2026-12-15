@@ -61,9 +61,21 @@ function card(t) {
     '<p class="lt-info"></p>'+(detail?'':'<a class="lt-open" href="#tournaments/live-'+esc(t.id)+'">Open tournament →</a>')+
     '<div class="lt-table">'+standingsHTML(t,detail)+'</div>'+(detail?'<div class="lt-recent">'+recentHTML(t)+'</div>':'')+'</article>';
 }
-const cards=()=>data.tournaments.filter(t=>!focus||t.id===focus).map(card).join('')||'<p class="muted">Tournament not found.</p>';
+const cards=()=>focus&&opts.renderDetail?'':data.tournaments.filter(t=>!focus||t.id===focus).map(card).join('')||'<p class="muted">Tournament not found.</p>';
+function paintDetail() {
+  const t=data.tournaments.find(x=>x.id===focus);
+  if (!t) {host.innerHTML='<p class="muted">Tournament not found.</p>';return;}
+  const pos=position(t);if (!pos.g) return;
+  const key=pos.g.white+pos.g.black+pos.g.start+':'+pos.count+':'+t.games;
+  if (host.dataset.key===key) return;
+  host.dataset.key=key;
+  const scroll=host.querySelector('.move-list')?.scrollTop||0;
+  host.innerHTML=opts.renderDetail(t,pos.g,pos.count)+'<section class="card lt-extra"><div><h4>Standings</h4><div class="lt-table">'+standingsHTML(t,true)+'</div></div>'+recentHTML(t)+'</section>';
+  const ml=host.querySelector('.move-list');if (ml) ml.scrollTop=scroll||ml.scrollHeight;
+}
 function paint() {
   if (!data||!host?.isConnected) return;
+  if (focus&&opts.renderDetail) return paintDetail();
   for (const t of data.tournaments) {
     if (focus&&t.id!==focus) continue;
     const el=host.querySelector('[data-lt="'+t.id+'"]');

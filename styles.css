@@ -453,3 +453,15 @@ dialog.game-over::backdrop{background:transparent}
 .lt-detail .lt-board{max-width:640px}.lt-detail .lt-stage{grid-template-columns:minmax(140px,1fr) minmax(0,3fr) minmax(140px,1fr)}
 .lt-detail .lt-chip .avatar{width:88px;height:88px}.lt-detail .lt-side{font-size:14px}.lt-detail .lt-side strong{font-size:16px}
 .lt-detail .lt-table{font-size:14px;gap:5px}.lt-recent h4{margin:10px 0 6px}
+
+/* The square a graded move landed on takes the colour of its grade. */
+.board .square-cell.last.g-brilliant,.board .square-cell.last.g-brilliant.dark{--tile:#1ec8c8}
+.board .square-cell.last.g-great,.board .square-cell.last.g-great.dark{--tile:#5b8def}
+.board .square-cell.last.g-best,.board .square-cell.last.g-best.dark{--tile:#8fbf4d}
+.board .square-cell.last.g-good,.board .square-cell.last.g-good.dark{--tile:#b5d28a}
+.board .square-cell.last.g-inaccuracy,.board .square-cell.last.g-inaccuracy.dark{--tile:#f7c631}
+.board .square-cell.last.g-mistake,.board .square-cell.last.g-mistake.dark{--tile:#f58b2a}
+.board .square-cell.last.g-blunder,.board .square-cell.last.g-blunder.dark{--tile:#e53b4f}
+.square-cell.last[class*=" g-"]{box-shadow:none}
+.lt-wrap.lt-single{display:block}
+.lt-extra{display:grid;gap:12px;margin-top:16px}
