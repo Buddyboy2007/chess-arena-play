@@ -52,7 +52,41 @@ const fixedRoster = [
   ['haiden','Haiden','US',234,'Gambit specialist',{risk:77,opening:48}],
   ['daniel','Daniel','DE',383,'Endgame specialist',{endgame:75}],
 ];
+// AI engines: fixed scores, they only play in the Engine Championship.
+const engineRoster = [
+  ['stockfish','Stockfish','XX',3650],
+  ['leela','Leela Chess Zero','XX',3640],
+  ['alphazero','AlphaZero','XX',3600],
+  ['plentychess','PlentyChess','XX',3642],
+  ['pawnocchio','pawnocchio','XX',3641],
+  ['torch','Torch','XX',3640],
+  ['coda','Coda','XX',3638],
+  ['integral','Integral','XX',3638],
+  ['cinder','Cinder','XX',3637],
+  ['obsidian','Obsidian','XX',3636],
+  ['alexandria','Alexandria','XX',3635],
+  ['hobbes','Hobbes','XX',3634],
+  ['stormphrax','Stormphrax','XX',3634],
+  ['caissa','Caissa','XX',3633],
+  ['viridithas','Viridithas','XX',3632],
+  ['astra','Astra','XX',3629],
+  ['berserk','Berserk','XX',3628],
+  ['dragon','Dragon by Komodo','XX',3626],
+  ['tarnished','Tarnished','XX',3626],
+  ['halogen','Halogen','XX',3625],
+  ['komodo','Komodo','XX',3580],
+  ['houdini','Houdini','XX',3560],
+  ['rybka','Rybka','XX',3250],
+  ['deepblue','Deep Blue','XX',2850],
+  ['maia1900','Maia 1900','XX',1900],
+  ['maia1500','Maia 1500','XX',1500],
+  ['maia1100','Maia 1100','XX',1100]
+];
 export const starterPlayers = [
+  ...engineRoster.map(([id,name,country,start])=>({
+    ...bot(id,name,country,colors[id.length%colors.length],start,'Tactical','',{}),fixed:true,engine:true,
+    attrs:{...attributesForStyle('Tactical'),calculation:99,consistency:96,tactics:95,positional:95,resistance:99}
+  })),
   ...fixedRoster.map(([id,name,country,start,style,attrs], index)=>({
     ...bot(id,name,country,colors[index%colors.length],start,style,'',attrs),fixed:true
   })),

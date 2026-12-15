@@ -1,7 +1,7 @@
 import {styleMeters} from './playstyles.js?v=styles-2';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js?v=elo-3';
+import {Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js?v=elo-4';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
@@ -289,7 +289,7 @@ export function creatorForm(player = null) {
     '<meter min="0" max="100" value="'+value+'" data-style-meter="'+key+'" aria-label="'+esc(label)+'">'+value+'%</meter></div>').join('');
   return '<form data-form="player" data-id="'+esc(player?.id || '')+'">'+
     '<div class="form-row"><label>Player name<input name="name" required maxlength="40" value="'+esc(fields.name)+'" autocomplete="off"></label><label>Nickname <span class="small muted">Optional</span><input name="nickname" maxlength="30" value="'+esc(fields.nickname || '')+'"></label></div>'+
-    '<div class="form-row"><label>Country<select name="country">'+countryOptions(fields.country)+'</select></label>'+
+    (player?'':'<label>Character type<select name="kind"><option value="bot">Bot (gets a Ranked version)</option><option value="player">Player</option><option value="ai">AI (fixed score, Engine Championship)</option></select></label>')+'<div class="form-row"><label>Country<select name="country">'+countryOptions(fields.country)+'</select></label>'+
     '<label>Starting Elo<input name="start" type="number" min="100" max="5000" value="'+fields.start+'" required '+(player?'readonly':'')+'></label></div>'+
     '<div class="form-row"><label>Frame color<div class="color-picker"><input name="color" aria-label="Frame color" type="color" value="'+esc(fields.color)+'">'+btn('random-color','Random','shuffle')+'</div></label>'+
     '<label>Your profile image <span class="small muted">Optional</span><input name="image" type="file" accept="image/png,image/jpeg,image/webp">'+(player?.image?'<span class="check-row"><input type="checkbox" name="removeImage"> Remove current image</span>':Number.isInteger(player?.portrait)?'<span class="check-row"><input type="checkbox" name="removeImage"> Remove roster image</span>':'')+'</label></div>'+

@@ -1,12 +1,12 @@
 import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
-  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite } from './core.js?v=elo-3';
+  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite } from './core.js?v=elo-4';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js?v=live-9';
-import { newGame } from './core.js?v=elo-3';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js?v=live-10';
+import { newGame } from './core.js?v=elo-4';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-3';
-import {createWatchRoom} from './watch.js?v=live-7';
+import {createWatchRoom} from './watch.js?v=live-9';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-2';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js?v=rank-1';
 
@@ -51,11 +51,12 @@ function restoreState() {
         saved.players.unshift(...added);
         for (const player of [...saved.players]) {
           if (player.type!=='bot') continue;
-          player.attrs=attributesForStyle(player.style);
+          if (!player.engine) player.attrs=attributesForStyle(player.style);
+          if (player.engine) continue;
           if (!player.rankedOf && !player.sharedOnly && !saved.players.some(entry=>entry.id===player.id+'-ranked'))
             saved.players.push({...structuredClone(player),id:player.id+'-ranked',name:player.name+' (Ranked)',rankedOf:player.id,fixed:false,public:false,publishKey:undefined,version:1});
         }
-        for (const seat of [saved.live?.white,saved.live?.black]) if (seat?.type==='bot') seat.attrs=attributesForStyle(seat.style);
+        for (const seat of [saved.live?.white,saved.live?.black]) if (seat?.type==='bot' && !seat.engine) seat.attrs=attributesForStyle(seat.style);
         if (saved.live.id==='arena-demo' && saved.live.white.id!=='lancero') saved.live=initialState().live;
         return saved;
       }
@@ -188,11 +189,14 @@ const activeSeat = () => seat(state.live,rules.turn());
 const viewingMatch = () => route==='arena' || route==='play';
 const canPlay = () => viewingMatch() && !state.live.result && activeSeat().type==='human' && (ui.ply===null||ui.ply===state.live.moves.length);
 
-let watchPaint=0, watchTimer=null;
+let watchPaint=0, watchTimer=null, watchHtml='';
 function renderWatchRoom() {
   // The three live boards repaint at most once every 5 seconds.
   const wait=5000-(Date.now()-watchPaint);
   if (wait>0 && watchPaint) {
+    // A page re-render wipes the area; put the last picture back at once.
+    const shell=root.querySelector('#watch-room');
+    if (shell && !shell.firstElementChild && watchHtml) shell.innerHTML=watchHtml;
     if (!watchTimer) watchTimer=setTimeout(()=>{watchTimer=null;renderWatchRoom();},wait);
     return;
   }
@@ -201,7 +205,8 @@ function renderWatchRoom() {
   const area=root.querySelector('#watch-room');
   if (!area || !watchRoom) return;
   const activeTab=area.contains(document.activeElement)?document.activeElement.dataset.index:null;
-  area.innerHTML=watchRoomView(watchRoom.matches,watchIndex,state.palette);
+  watchHtml=watchRoomView(watchRoom.matches,watchIndex,state.palette);
+  area.innerHTML=watchHtml;
   if (activeTab!=null) area.querySelector('[data-index="'+activeTab+'"]')?.focus({preventScroll:true});
 }
 
@@ -297,7 +302,10 @@ function finish(result, reason, move = null) {
   stopPending();
   if (state.job?.pairs[state.job.index]?.gameId === game.id) {
     state.job.index++;
-    if (state.job.index===state.job.pairs.length) state.job.running=false;
+    if (state.job.index===state.job.pairs.length) {
+      state.job.running=false;
+      if (state.events.some(event=>event.id===state.job.event&&event.standing)) setTimeout(keepRunning,1500);
+    }
   }
   save();
   if (viewingMatch() || route.startsWith('tournaments') || route==='home') render();
@@ -745,6 +753,43 @@ function beginJob(name, pairs, control, rated, event='') {
   advanceJob();
   go('arena');
 }
+// Two championships always exist: Ranked characters (Elo moves) and AI engines (fixed scores).
+const standing = [
+  {key:'ranked',title:'Ranked Championship',rated:true,pool:()=>state.players.filter(p=>p.rankedOf&&!state.players.find(b=>b.id===p.rankedOf)?.engine&&!p.archived)},
+  {key:'engines',title:'Engine Championship',rated:false,pool:()=>state.players.filter(p=>p.engine&&!p.archived).sort((x,y)=>y.start-x.start)}
+];
+const eventDone = event => event.pairings.every(pair=>state.games.some(game=>game.event===event.id&&game.pairing===pair.id));
+function ensureStanding() {
+  let added=false;
+  for (const def of standing) {
+    const seasons=state.events.filter(event=>event.standing===def.key);
+    const latest=seasons.at(-1);
+    if (latest && !eventDone(latest)) continue;
+    const ids=def.pool().slice(0,24).map(player=>player.id);
+    if (ids.length<2) continue;
+    state.events.push({id:uid(),name:def.title+' · Season '+(seasons.length+1),format:'Round robin',players:ids,pairings:roundRobin(ids,false),
+      control:'blitz',rated:def.rated,standing:def.key});
+    added=true;
+  }
+  if (added) save();
+}
+// Keep one championship game playing whenever nothing else is.
+function keepRunning() {
+  ensureStanding();
+  if (route==='play') return;
+  if (state.job?.running || (state.job && state.job.index<state.job.pairs.length && state.job.event && !state.events.some(e=>e.id===state.job.event))) return;
+  if (state.live && !state.live.result && state.live.moves.length && (state.live.white.type==='human'||state.live.black.type==='human')) return;
+  // One game at a time, alternating so both championships keep moving.
+  const open=standing.map(def=>state.events.filter(entry=>entry.standing===def.key).at(-1)).filter(event=>event&&!eventDone(event));
+  const progress=event=>state.games.filter(game=>game.event===event.id).length/event.pairings.length;
+  const event=open.sort((x,y)=>progress(x)-progress(y))[0];
+  if (!event) return;
+  const pair=event.pairings.find(entry=>!state.games.some(game=>game.event===event.id&&game.pairing===entry.id));
+  stopPending();
+  state.job={name:event.name,pairs:[{...pair,gameId:null}],index:0,control:event.control,rated:event.rated,event:event.id,running:true};
+  advanceJob();
+  render();
+}
 function eventModal() {
   const available=visiblePlayers().filter(player=>player.type==='bot');
   modal('Create tournament','<form data-form="event"><label>Tournament name<input name="name" maxlength="65" required placeholder="Arena Championship"></label>'+
@@ -952,17 +997,19 @@ const formActions = {
     if (!Number.isInteger(start)||start<100||start>5000) throw Error('Starting Elo must be between 100 and 5000.');
     const upload=data.get('image');
     const image=upload?.size ? await resizeImage(upload) : data.has('removeImage')?'':existing?.image||'';
-    const type=existing?.type||'bot';
+    const kind=existing?null:data.get('kind');
+    const type=existing?.type||(kind==='player'?'human':'bot');
+    const engine=existing?!!existing.engine:kind==='ai';
     const requestedStyle=data.get('style');
     const style=type==='bot'?(styles.includes(requestedStyle)?requestedStyle:'Balanced'):'Human';
-    const attrs=type==='bot'?attributesForStyle(style):null;
+    const attrs=type!=='bot'?null:engine?{...attributesForStyle(style),calculation:99,consistency:96,tactics:95,positional:95,resistance:99}:attributesForStyle(style);
     const changed=existing && (existing.style!==style||JSON.stringify(existing.attrs)!==JSON.stringify(attrs));
     const id=existing?.id||uid();
-    const player={id,name,public:existing?.public||false,publishKey:existing?.publishKey,country:data.get('country'),color:data.get('color'),fixed:existing?(existing.fixed||false):type==='bot',portrait:data.has('removeImage')?undefined:existing?.portrait,bio:data.get('bio').trim(),nickname:data.get('nickname').trim(),
+    const player={id,name,public:existing?.public||false,publishKey:existing?.publishKey,country:data.get('country'),color:data.get('color'),fixed:existing?(existing.fixed||false):type==='bot',engine:engine||undefined,portrait:data.has('removeImage')?undefined:existing?.portrait,bio:data.get('bio').trim(),nickname:data.get('nickname').trim(),
       start,image,type,style,attrs,version:existing?existing.version+Number(!!changed):1};
     if (existing) state.players[state.players.indexOf(existing)]=player;
     else state.players.push(player);
-    if (type==='bot') syncRankedTwin(player);
+    if (type==='bot' && !engine) syncRankedTwin(player);
     save();
     if (dialog.open) dialog.close();
     go('players/'+id);
@@ -1059,3 +1106,5 @@ window.addEventListener('focus',refreshCommunity);
 setInterval(()=>{if (!document.hidden) refreshCommunity();},30000);
 if (!state.live.result && state.live.turnStarted!==null) {tick();scheduleAI();}
 else if (state.job?.running) advanceJob();
+setTimeout(keepRunning,2500);
+setInterval(()=>{if (!document.hidden) keepRunning();},15000);

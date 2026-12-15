@@ -10,8 +10,6 @@ const schedules = [
 export function createWatchRoom(getPlayer, onChange) {
   const matches=schedules.map((setup,index)=>({setup,index,round:0}));
   let worker;
-  let next=0;
-  let pending=null;
   let serial=0;
 
   function startMatch(match) {
@@ -29,9 +27,9 @@ export function createWatchRoom(getPlayer, onChange) {
     return true;
   }
   function receive({token,move}) {
-    if (pending?.token!==token) return;
-    const match=pending.match;
-    pending=null;
+    const match=matches.find(entry=>entry.pending?.token===token);
+    if (!match) return;
+    match.pending=null;
     if (!move) return;
     try {
       const before=match.board.fen();
@@ -54,16 +52,15 @@ export function createWatchRoom(getPlayer, onChange) {
     try {
       worker=new Worker('./worker.js?v=grade-1',{type:'module'});
       worker.onmessage=({data})=>receive(data);
-      worker.onerror=()=>{worker?.terminate();worker=null;pending=null;};
+      worker.onerror=()=>{worker?.terminate();worker=null;matches.forEach(entry=>{entry.pending=null;});};
     } catch {worker=null;}
     return worker;
   }
-  function tick() {
-    if (pending && Date.now()-pending.started<5000) return;
-    if (pending) {worker?.terminate(); worker=null; pending=null;}
-    const match=matches[next];
-    next=(next+1)%matches.length;
-    if (match.finished && Date.now()-match.finished<5500) return;
+  // Plays one move of a slot's own exhibition game; finished games restart after a short pause.
+  function step(match) {
+    if (match.pending && Date.now()-match.pending.started<5000) return;
+    if (match.pending) {match.pending=null;}
+    if (match.finished && Date.now()-match.finished<6000) return;
     if (!match.game || match.finished) {
       if (startMatch(match)) onChange();
       return;
@@ -71,7 +68,7 @@ export function createWatchRoom(getPlayer, onChange) {
     const {board,game}=match;
     const token=++serial;
     const request={token,fen:board.fen(),player:board.turn()==='w'?game.white:game.black,ply:game.moves.length,time:null};
-    pending={token,match,started:Date.now()};
+    match.pending={token,started:Date.now()};
     const computer=engine();
     if (computer) computer.postMessage(request);
     else setTimeout(()=>{
@@ -113,13 +110,14 @@ export function createWatchRoom(getPlayer, onChange) {
       const white=getPlayer(saved.white), black=getPlayer(saved.black);
       if (!white || !black) return;
       const current=matches[i];
+      if (current.local && current.consumed===data.updated) return;
       const same=current.game && current.game.white.id===saved.white && current.game.black.id===saved.black
         && current.game.moves.length<=saved.moves.length
         && current.game.moves.every((m,n)=>m.from===saved.moves[n].from && m.to===saved.moves[n].to);
       if (same) current.saved=saved;
       else {
         const game=newGame(white,black,{control:'unlimited',rated:false});
-        matches[i]={...current,game,board:new Chess(),saved,finished:0};
+        matches[i]={...current,game,board:new Chess(),saved,finished:0,local:false,pending:null};
       }
       advance(matches[i]);
     });
@@ -141,13 +139,19 @@ export function createWatchRoom(getPlayer, onChange) {
   }
   matches.forEach(startMatch);
   refresh();
-  const localTick=tick;
   return {matches,tick:()=>{
-    if (remote) {
-      if (Date.now()-loadedAt>30000) refresh();
-      if (matches.map(advance).some(Boolean)) onChange();
-      return;
+    if (remote && Date.now()-loadedAt>30000) refresh();
+    let changed=false;
+    for (const match of matches) {
+      if (match.saved && !match.local) {
+        if (advance(match)) changed=true;
+        // When the shared run has ended, this slot carries on with its own game until new data arrives.
+        if (match.finished && Date.now()-match.finished>8000) {
+          match.local=true; match.consumed=matches.updated; match.saved=null; match.finished=0; match.game=null;
+        }
+      }
+      if (!match.saved) step(match);
     }
-    localTick();
+    if (changed) onChange();
   }};
 }
