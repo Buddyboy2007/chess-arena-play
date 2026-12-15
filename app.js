@@ -2,11 +2,11 @@ import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initia
   terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite } from './core.js?v=forest-3';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js?v=live-1';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js?v=live-2';
 import { newGame } from './core.js?v=forest-3';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
-import { armBoardAudio, playBoardSound } from './board-audio.js';
-import {createWatchRoom} from './watch.js?v=live-1';
+import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-2';
+import {createWatchRoom} from './watch.js?v=live-2';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-1';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js';
 
@@ -250,6 +250,7 @@ function cueFor(move) {
     const type = /[+#]$/.test(move.san) ? 'check' : move.captured ? 'capture' :
       move.san.startsWith('O-O') ? 'castle' : 'move';
     playBoardSound(type);
+    if (move.grade==='brilliant'||move.grade==='great'||move.grade==='mistake'||move.grade==='blunder') playBoardSound(move.grade);
   }
 }
 function animateMove(move) {
@@ -375,10 +376,32 @@ function aiResponse({token,move,error}) {
     }
     return;
   }
-  const now=Date.now();
-  afterMove({from:move.from,to:move.to,promotion:move.promotion},now-requestStarted,now);
-  if (!state.live.result && claimable(rules) && activeSeat().type==='bot' && state.live.turnStarted!==null)
-    finish('1/2-1/2','Draw claimed by '+activeSeat().name);
+  // The engine answers in milliseconds, so hold the move until a human-like thinking time has passed.
+  const wait=thinkTime()-(Date.now()-requestStarted);
+  const play=()=>{
+    if (token!==pending || state.live.result || activeSeat().type!=='bot' || state.live.turnStarted===null) return;
+    const now=Date.now();
+    afterMove({from:move.from,to:move.to,promotion:move.promotion},now-requestStarted,now);
+    if (!state.live.result && claimable(rules) && activeSeat().type==='bot' && state.live.turnStarted!==null)
+      finish('1/2-1/2','Draw claimed by '+activeSeat().name);
+  };
+  clearTimeout(timer);
+  if (wait>30) timer=setTimeout(play,wait); else play();
+}
+// Simulated thinking time: scales with the time control, is quick in the opening and varies move to move.
+function thinkTime() {
+  const game=state.live;
+  if (state.job?.running) return 0;
+  const factor=state.speed>=650?1:state.speed>=260?.35:0;
+  if (!factor) return 0;
+  const [,seconds,increment]=presets[game.control]||[];
+  const base=seconds===null||seconds===undefined?2600:Math.min(6500,Math.max(600,seconds*1000/60+increment*350));
+  const ply=game.moves.length;
+  const phase=ply<8?.35:ply<20?.8:1;
+  const jitter=.55+Math.random()*.95;
+  const own=remaining(game,rules.turn());
+  const cap=own===null?Infinity:own*.2;
+  return Math.round(Math.min(cap,base*phase*jitter*factor));
 }
 function scheduleAI() {
   clearTimeout(timer);

@@ -55,13 +55,24 @@ export function playBoardSound(event) {
     tap(when, .33, 1550);
     strike(when, {low:122,high:240,decay:.105,volume:.17});
     tap(when+.039, .11, 880);
+  } else if (event === 'brilliant' || event === 'great') {
+    const notes = event === 'brilliant' ? [523,659,784,1047,1319] : [659,880];
+    notes.forEach((pitch,index) => {
+      strike(when+.19+.07*index, {low:pitch*.998,high:pitch,decay:.42,volume:.075});
+      strike(when+.19+.07*index, {low:pitch*2*.998,high:pitch*2,decay:.3,volume:.025});
+    });
+  } else if (event === 'mistake' || event === 'blunder') {
+    const notes = event === 'blunder' ? [233,175,117] : [294,247];
+    notes.forEach((pitch,index) => strike(when+.16+.09*index, {low:pitch*.9,high:pitch,decay:.3,volume:.11}));
+    if (event === 'blunder') tap(when+.16, .12, 520);
   } else if (event === 'check' || event === 'finish') {
     const notes = event === 'check' ? [440,587] : [392,494,587];
     notes.forEach((pitch,index) => strike(when+.065*index, {low:pitch*.993,high:pitch,decay:.19,volume:.09}));
     tap(when, .10, 1750);
   } else {
-    tap(when, .24, 1950);
-    strike(when, {low:174,high:313,decay:.078,volume:.105});
+    tap(when, .26, 2100);
+    strike(when, {low:150,high:330,decay:.085,volume:.12});
+    strike(when, {low:70,high:110,decay:.07,volume:.07});
     if (event === 'castle') tap(when+.044, .15, 1450);
   }
 }

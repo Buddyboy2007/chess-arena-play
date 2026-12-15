@@ -207,3 +207,22 @@ dialog{width:min(620px,calc(100% - 28px));max-height:calc(100dvh - 38px);overflo
 .style-stat meter::-webkit-meter-bar { background:var(--line); border:0; border-radius:999px; }
 .style-stat meter::-webkit-meter-optimum-value { background:var(--accent); border-radius:999px; }
 .style-stat meter::-moz-meter-bar { background:var(--accent); border-radius:999px; }
+
+/* Vibrant move callouts */
+.grade{font-weight:800;letter-spacing:.01em;color:#fff;background:#6d8a3c;box-shadow:0 1px 0 #0003}
+.grade.best{background:#7fa650}.grade.good{background:#95b776}
+.grade.brilliant{background:linear-gradient(135deg,#1ec8c8,#16a5d8);color:#fff}
+.grade.great{background:linear-gradient(135deg,#5b8def,#3b66d6);color:#fff}
+.grade.inaccuracy{background:#f7c631;color:#4a3900}
+.grade.mistake{background:#f58b2a;color:#fff}
+.grade.blunder{background:#e53b4f;color:#fff}
+.square-cell>.grade{animation:gradePop .45s cubic-bezier(.2,1.6,.4,1)}
+.square-cell>.callout{position:absolute;left:50%;top:-2%;transform:translate(-50%,-100%);z-index:5;padding:3px 9px;border-radius:999px;font-weight:800;font-size:clamp(9px,1.1vw,13px);color:#fff;white-space:nowrap;pointer-events:none;box-shadow:0 3px 10px #0005;animation:calloutRise 2.2s ease-out forwards}
+.callout.brilliant{background:linear-gradient(135deg,#1ec8c8,#16a5d8)}.callout.great{background:linear-gradient(135deg,#5b8def,#3b66d6)}
+.callout.mistake{background:#f58b2a}.callout.blunder{background:#e53b4f}
+.square-cell.last{animation:flashSq .5s ease-out}
+.review-strip{border-radius:10px;font-weight:600}
+@keyframes gradePop{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes calloutRise{0%{opacity:0;transform:translate(-50%,-60%) scale(.6)}12%{opacity:1;transform:translate(-50%,-100%) scale(1.08)}22%{transform:translate(-50%,-100%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-140%)}}
+@keyframes flashSq{from{filter:brightness(1.6)}to{filter:none}}
+@media (prefers-reduced-motion:reduce){.square-cell>.grade,.square-cell>.callout,.square-cell.last{animation:none}.square-cell>.callout{opacity:0}}

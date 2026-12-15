@@ -81,7 +81,7 @@ function boardView(ui, display, palette, humanTurn, watch = false, boardLabel = 
       if (destinations.has(square)) cls.push('legal');
       if (piece?.type==='k' && piece?.color===board.turn() && board.isCheck()) cls.push('check');
       const label = square+(piece?' '+(piece.color==='w'?'White':'Black')+' '+names[piece.type]:'');
-      const marker = move?.to===square && move.grade ? gradeTag(move.grade,true) : '';
+      const marker = move?.to===square && move.grade ? gradeTag(move.grade,true)+(['brilliant','great','mistake','blunder'].includes(move.grade)?'<span class="callout '+move.grade+'">'+gradeLabels[move.grade][0]+'</span>':'') : '';
       const contents=(piece?'<img src="'+asset('pieces/'+piece.color+piece.type.toUpperCase()+'.png')+'" alt="" draggable="false">':'')+
         marker+(x===0?'<b class="coord-rank">'+rank+'</b>':'')+(y===7?'<b class="coord-file">'+file+'</b>':'');
       cells.push(watch?'<div class="'+cls.join(' ')+'" title="'+label+'">'+contents+'</div>':

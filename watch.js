@@ -1,5 +1,5 @@
 import {Chess, appendMove, claimable, newGame} from './core.js';
-import {chooseMove, evaluate} from './engine.js';
+import {chooseMove, evaluate, gradeMove} from './engine.js';
 
 const schedules = [
   {ids:['lancero','evil-jordan'],opening:['e4','e5','Nf3','Nc6','Bc4']},
@@ -34,8 +34,10 @@ export function createWatchRoom(getPlayer, onChange) {
     pending=null;
     if (!move) return;
     try {
+      const before=match.board.fen();
       let result=appendMove(match.game,match.board,move,null,0);
       match.game.moves.at(-1).eval=evaluate(match.board);
+      try {match.game.moves.at(-1).grade=gradeMove(before,match.game.moves.at(-1));} catch {}
       if (!result && claimable(match.board)) result=['1/2-1/2','Draw claimed'];
       if (!result && match.game.moves.length>=180) result=['1/2-1/2','Exhibition move limit'];
       if (result) {
