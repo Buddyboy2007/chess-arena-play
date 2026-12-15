@@ -54,12 +54,12 @@ const fixedRoster = [
 ];
 // AI engines: fixed scores, they only play in the Engine Championship.
 const engineRoster = [
-  ['stockfish','Stockfish','XX',3650],
-  ['leela','Leela Chess Zero','XX',3640],
-  ['alphazero','AlphaZero','XX',3600],
+  ['stockfish','Stockfish','NO',3650],
+  ['leela','Leela Chess Zero','BE',3640],
+  ['alphazero','AlphaZero','GB',3600],
   ['plentychess','PlentyChess','XX',3642],
   ['pawnocchio','pawnocchio','XX',3641],
-  ['torch','Torch','XX',3640],
+  ['torch','Torch','US',3640],
   ['coda','Coda','XX',3638],
   ['integral','Integral','XX',3638],
   ['cinder','Cinder','XX',3637],
@@ -67,20 +67,20 @@ const engineRoster = [
   ['alexandria','Alexandria','XX',3635],
   ['hobbes','Hobbes','XX',3634],
   ['stormphrax','Stormphrax','XX',3634],
-  ['caissa','Caissa','XX',3633],
-  ['viridithas','Viridithas','XX',3632],
+  ['caissa','Caissa','PL',3633],
+  ['viridithas','Viridithas','GB',3632],
   ['astra','Astra','XX',3629],
-  ['berserk','Berserk','XX',3628],
-  ['dragon','Dragon by Komodo','XX',3626],
+  ['berserk','Berserk','US',3628],
+  ['dragon','Dragon by Komodo','US',3626],
   ['tarnished','Tarnished','XX',3626],
   ['halogen','Halogen','XX',3625],
-  ['komodo','Komodo','XX',3580],
-  ['houdini','Houdini','XX',3560],
-  ['rybka','Rybka','XX',3250],
-  ['deepblue','Deep Blue','XX',2850],
-  ['maia1900','Maia 1900','XX',1900],
-  ['maia1500','Maia 1500','XX',1500],
-  ['maia1100','Maia 1100','XX',1100]
+  ['komodo','Komodo','US',3580],
+  ['houdini','Houdini','BE',3560],
+  ['rybka','Rybka','SK',3250],
+  ['deepblue','Deep Blue','US',2850],
+  ['maia1900','Maia 1900','CA',1900],
+  ['maia1500','Maia 1500','CA',1500],
+  ['maia1100','Maia 1100','CA',1100]
 ];
 export const starterPlayers = [
   ...engineRoster.map(([id,name,country,start])=>({
@@ -264,3 +264,35 @@ export function roundRobin(ids, double = false) {
   }
   return schedule.sort((a,b) => a.round-b.round);
 }
+
+export const engineBios = {
+ "stockfish": "The open-source engine that has dominated computer chess for over a decade. Stockfish searches tens of millions of positions per second with alpha-beta pruning, aggressive late-move reductions and a large opening-to-endgame tuned search, and since 2020 evaluates positions with NNUE, a small neural network that updates incrementally as moves are made. Developed by a worldwide volunteer community and tuned through the Fishtest distributed testing framework, it wins the Top Chess Engine Championship regularly. Plays relentlessly accurate, tactically perfect chess with no weaknesses a human can find.",
+ "leela": "Leela Chess Zero (Lc0) is the open-source recreation of DeepMind's AlphaZero ideas, trained purely by self-play reinforcement learning from the rules alone. Instead of searching tens of millions of nodes, it runs a deep neural network with Monte-Carlo tree search, looking at far fewer positions but judging each with remarkable intuition. Famous for long-term strategic sacrifices, pawn storms and a deep understanding of piece activity and initiative. The only engine that has regularly matched Stockfish at the very top.",
+ "alphazero": "DeepMind's 2017 landmark: a neural network that taught itself chess in about nine hours of self-play with no human games or opening books, then beat Stockfish 8 in a famous 100-game match. It popularised dynamic, positional play: sacrificing material for lasting activity, restricting the opponent's pieces and valuing space over pawns. Never released publicly, so its rating here is an estimate from the published match, and it stands for the whole idea of learning chess from scratch.",
+ "plentychess": "A modern open-source UCI engine written in C++ with an NNUE network trained from self-play data, descended from the new wave of engines that pair Stockfish-style alpha-beta search with their own evaluation nets. Strong at converting small advantages, with a solid, well-tuned search that keeps it among the highest-rated independent engines on the rating lists.",
+ "pawnocchio": "A strong independent open-source engine with an NNUE evaluation trained on its own self-play games. Its name is a play on 'pawn' and 'Pinocchio'. Known for efficient search and tuned pruning that lets it climb rating lists quickly, playing precise, patient chess that grinds out endgames.",
+ "torch": "A top-tier engine developed by the Chess.com team, combining Stockfish-style search technology with extra neural-network evaluation work and heavy self-play testing. It is the engine behind much of Chess.com's analysis and has finished near the top of engine tournaments. Plays sharp, accurate chess with a good feel for dynamic imbalances.",
+ "coda": "A modern, highly rated open-source engine in the new generation of NNUE programs, with a lean, aggressively tested search. Its play is dependable and exact: it rarely drops material and punishes small inaccuracies in the middlegame.",
+ "integral": "An open-source UCI engine whose strength comes from a carefully tuned NNUE network and a search refined through enormous numbers of fast test games. Positional and resilient, it tends to keep pieces coordinated and win by slow improvement rather than flashy attacks.",
+ "cinder": "A strong independent engine from the community of NNUE-era programs. It leans on a deep, selective search with a network trained on self-play positions, and is regarded as an excellent defender that holds difficult positions.",
+ "obsidian": "An open-source engine written for strength and clarity, built around an NNUE evaluation and a modern pruned alpha-beta search. Solid in all phases, with particularly clean endgame technique.",
+ "alexandria": "A community-developed UCI engine with a strong NNUE evaluation and a search tuned for speed. Rated near the top of the independent lists, it plays steady positional chess and seldom overextends.",
+ "hobbes": "A newer open-source engine that rose quickly through the rating lists thanks to a well-trained neural network and carefully tested search ideas. Compact, efficient and hard to beat with simple plans.",
+ "stormphrax": "An open-source engine with a distinctive self-trained NNUE network and an aggressively tuned search. Comfortable in sharp, tactical positions, where its depth in forcing lines gives it an edge.",
+ "caissa": "Named after the mythical goddess of chess, this open-source engine uses an NNUE evaluation trained entirely on its own data and a heavily optimised search. Strong across every phase and especially good at winning long endgames.",
+ "viridithas": "An open-source Rust engine, one of the strongest programs written in that language. Its NNUE evaluation and refined search keep it near the top of the independent ratings, with accurate, unglamorous chess that avoids risk.",
+ "astra": "A strong engine from the NNUE generation, built on a fast alpha-beta search with an evaluation network trained from self-play. Balanced and reliable, it rarely makes the kind of positional mistakes that lose games.",
+ "berserk": "An open-source engine whose name fits its style: assertive, attacking and willing to take risks for the initiative. Backed by a strong NNUE network, it is among the most aggressive of the top engines.",
+ "dragon": "The commercial Komodo Dragon, the first Komodo version to use NNUE evaluation. It blends Komodo's strong positional heritage with a modern neural net and a long record in engine championships, including multiple Top Chess Engine Championship titles. Known for deep positional understanding and measured, strategic play.",
+ "tarnished": "An independent open-source engine whose rating has climbed steadily with each release. Uses an NNUE network and a modern search; plays tough, stubborn chess that is difficult to break down.",
+ "halogen": "A long-running open-source engine written by a single developer, rebuilt around NNUE as the technology matured. Clean, readable design, strong tactics and a dependable defence.",
+ "komodo": "The classic Komodo, written by Don Dailey and Larry Kaufman, a former grandmaster-level player and chess theorist. Before neural networks it was famous for its sophisticated hand-crafted evaluation, with a deep understanding of king safety, pawn structure and long-term plans, and won several world computer chess titles. Plays human-like, strategic chess.",
+ "houdini": "Created by Belgian programmer Robert Houdart, Houdini ruled computer chess in the early 2010s with a very efficient search built on open-source foundations and a hand-tuned evaluation. Brutally tactical and fast, it won multiple world computer chess championships and set the standard before Stockfish and neural networks overtook it.",
+ "rybka": "Vasik Rajlich's Rybka transformed computer chess in 2005-2010, with a brilliant evaluation function and bitboard design that crushed every rival, and was widely considered the strongest engine in the world for years. Its dominance ended after controversy over code similarity with other engines and the rise of Stockfish. Strong tactically, with a strong sense of piece placement.",
+ "deepblue": "IBM's chess supercomputer, which in 1997 became the first machine to defeat a reigning world champion, Garry Kasparov, in a match. Built from custom chips, it searched roughly 200 million positions per second using a hand-written evaluation tuned with grandmaster input. Powerful by 1997 standards but far below modern engines, which run on ordinary laptops.",
+ "maia1900": "Maia is a family of neural networks trained on millions of human games from Lichess rather than on perfect play, to predict what a human of a given rating would actually play. Maia 1900 mimics a strong club player, with realistic mistakes and plans, a useful opponent for practising against human-like errors rather than engine perfection.",
+ "maia1500": "A Maia network trained on games between players rated around 1500 on Lichess. It plays like an improving intermediate human: solid basics, occasional tactical oversights, and imperfect conversion of advantages. Designed to be beatable in the way a real opponent is.",
+ "maia1100": "A Maia network modelled on beginner-level games around 1100 on Lichess. It develops pieces sensibly but misses threats, leaves pieces undefended and blunders in the way new players do, making it a gentle sparring partner."
+};
+
+export const engineOrigins = {"stockfish": "Original author Tord Romstad (Norway); now a worldwide volunteer community", "leela": "Grew from Gian-Carlo Pascutto's Leela Zero (Belgium); Lc0 is an international community project", "alphazero": "DeepMind, London", "caissa": "Michal Witanowski (Poland)", "torch": "Chess.com", "dragon": "Komodo Chess (Don Dailey and Larry Kaufman, USA)", "komodo": "Don Dailey and Larry Kaufman (USA)", "houdini": "Robert Houdart (Belgium)", "rybka": "Vasik Rajlich (Slovakia-born)", "deepblue": "IBM", "maia1900": "University of Toronto", "maia1500": "University of Toronto", "maia1100": "University of Toronto", "viridithas": "Cosmo Bobak (UK)", "berserk": "Jay Honnold (USA)"};

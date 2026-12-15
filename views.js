@@ -1,7 +1,7 @@
 import {styleMeters} from './playstyles.js?v=styles-2';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js?v=elo-4';
+import {engineBios, engineOrigins, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js?v=elo-5';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
@@ -272,7 +272,7 @@ export function playersPage(state, ui) {
     '<div class="filters"><input data-filter="playerSearch" type="search" aria-label="Search players" placeholder="Search name, country or style" value="'+esc(ui.playerSearch)+'"></div>'+
     (players.length?'<div class="grid-cards">'+players.map(player=>{
       const stat = ratingStats(state,player,'rapid',player.type==='bot'?'bot-bot':'human-human');
-      return '<a href="#players/'+esc(player.id)+'" class="card person-card"><div class="player-bar">'+avatar(player,'big')+'<div class="player-copy"><strong>'+esc(player.name)+'</strong><div class="player-meta">'+flag(player.country)+' '+esc(countryName(player.country))+' · '+fmt(stat.rating)+' Elo</div></div></div><p>'+esc(player.bio || player.style)+'</p><div>'+pill(player.fixed?'Fixed Elo':player.rankedOf?'Ranked':player.public?'Community':'Rapid pool','violet')+' '+pill(tier(stat.rating))+'</div></a>';
+      return '<a href="#players/'+esc(player.id)+'" class="card person-card"><div class="player-bar">'+avatar(player,'big')+'<div class="player-copy"><strong>'+esc(player.name)+'</strong><div class="player-meta">'+flag(player.country)+' '+esc(countryName(player.country))+' · '+fmt(stat.rating)+' Elo</div></div></div><p>'+esc(player.bio || engineBios[player.id] || player.style)+(engineOrigins[player.id]?'<p class="muted"><strong>Origin:</strong> '+esc(engineOrigins[player.id])+'</p>':'')+'</p><div>'+pill(player.fixed?'Fixed Elo':player.rankedOf?'Ranked':player.public?'Community':'Rapid pool','violet')+' '+pill(tier(stat.rating))+'</div></a>';
     }).join('')+'</div>':empty('search','No matching players','Try another name, country, or style.'));
 }
 export function profilePage(state,player) {
