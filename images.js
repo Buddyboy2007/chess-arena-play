@@ -36,6 +36,18 @@ if (db) await new Promise(resolve=>{
   request.onerror=()=>resolve();
 });
 
+// Desktop app: pictures are also files in its save folder, which survive anything the browser storage does not.
+const disk=globalThis.chessbrawlDisk;
+const diskName=key=>'img-'+key.slice(4);
+if (disk) {
+  const files=disk.all('img-');
+  for (const [name,value] of Object.entries(files)) if (valid(value)) {
+    const key='img:'+name.slice(4);
+    if (!dataURLs.has(key)) {remember(key,value); if (db) try {db.transaction(STORE,'readwrite').objectStore(STORE).put(value,key);} catch {}}
+  }
+  for (const [key,value] of dataURLs) if (!files[diskName(key)]) disk.set(diskName(key),value);
+}
+
 // Saves a data URL once and returns its "img:<key>" reference (existing references pass through).
 export function storeImage(value) {
   if (!value || value.startsWith('img:')) return value||'';
@@ -44,6 +56,7 @@ export function storeImage(value) {
   if (!dataURLs.has(key)) {
     remember(key,value);
     if (db) try {db.transaction(STORE,'readwrite').objectStore(STORE).put(value,key);} catch {}
+    disk?.set(diskName(key),value);
   }
   return key;
 }

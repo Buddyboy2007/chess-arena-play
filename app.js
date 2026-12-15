@@ -2,14 +2,14 @@ import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initia
   terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, tier, poolFor} from './core.js?v=elo-12';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-39';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-40';
 import { newGame } from './core.js?v=elo-12';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-5';
 import {createWatchRoom} from './watch.js?v=live-14';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-2';
 import {mountLiveTournaments} from './tournaments-live.js?v=tour-3';
-import {storeImage, externalize, imageData, inlineImages} from './images.js?v=img-1';
+import {storeImage, externalize, imageData, inlineImages} from './images.js?v=img-2';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js?v=rank-2';
 
 const root = document.querySelector('#shell');
@@ -65,7 +65,7 @@ const ui = {compact:false,mobile:false,zoom:false,flip:false,selected:null,focus
 
 function restoreState() {
   try {
-    const raw = localStorage.getItem(storageKey);
+    const raw = window.chessbrawlDisk?.get('state') || localStorage.getItem(storageKey);
     if (raw) {
       const saved = JSON.parse(raw);
       loadGame(saved.live);
@@ -108,7 +108,10 @@ externalize(state.players);
 function save() {
   try {
     externalize(state.players);
-    localStorage.setItem(storageKey,JSON.stringify(state));
+    const text=JSON.stringify(state);
+    // The desktop app keeps a real save file too, so nothing is lost when it closes.
+    if (window.chessbrawlDisk && !window.chessbrawlDisk.set('state',text)) throw new Error('disk');
+    try {localStorage.setItem(storageKey,text);} catch (error) {if (!window.chessbrawlDisk) throw error;}
   } catch {
     toast('Browser storage is full or unavailable. Export a backup in Settings.');
   }

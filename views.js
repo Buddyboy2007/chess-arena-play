@@ -1,5 +1,5 @@
 import {styleMeters,attributesForStyle} from './playstyles.js?v=styles-2';
-import {imageSrc} from './images.js?v=img-1';
+import {imageSrc} from './images.js?v=img-2';
 import {sideIntents} from './intents.js?v=intent-1';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
