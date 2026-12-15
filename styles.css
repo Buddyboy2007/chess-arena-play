@@ -447,3 +447,9 @@ dialog.game-over::backdrop{background:transparent}
 .diff-tag{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#3a3633;color:#ddd;white-space:nowrap}
 .diff-tag.won{background:#2e7d32;color:#fff}.diff-tag.lost{background:#c62828;color:#fff}.diff-tag.drawn{background:#6b6761;color:#fff}
 .result-line.won{box-shadow:inset 4px 0 0 #43a047}.result-line.lost{box-shadow:inset 4px 0 0 #e53935}
+.lt-card h3 a{color:inherit;text-decoration:none}.lt-card h3 a:hover,.lt-open:hover{text-decoration:underline}
+.lt-open{font-size:13px;font-weight:700;text-align:center}
+.lt-wrap.lt-single{grid-template-columns:1fr}
+.lt-detail .lt-board{max-width:640px}.lt-detail .lt-stage{grid-template-columns:minmax(140px,1fr) minmax(0,3fr) minmax(140px,1fr)}
+.lt-detail .lt-chip .avatar{width:88px;height:88px}.lt-detail .lt-side{font-size:14px}.lt-detail .lt-side strong{font-size:16px}
+.lt-detail .lt-table{font-size:14px;gap:5px}.lt-recent h4{margin:10px 0 6px}

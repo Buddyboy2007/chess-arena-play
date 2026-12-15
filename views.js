@@ -3,7 +3,7 @@ import {imageSrc} from './images.js?v=img-2';
 import {sideIntents} from './intents.js?v=intent-1';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf, ARCHIVE_TABS, archiveCategory, matchDiff} from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b';
+import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf, ARCHIVE_TABS, archiveCategory, matchDiff} from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
@@ -435,7 +435,8 @@ export function archivePage(state, ui, tab = 'all', extra = []) {
     '<div class="filters"><input data-filter="historySearch" type="search" placeholder="Find a fight, fighter or tournament" aria-label="Search archive" value="'+esc(ui.historySearch)+'"></div><section class="card">'+
     (rows.length ? rows.slice(0,400).map(line).join('') + (rows.length>400?'<p class="small muted" style="padding:10px">Showing the latest 400 of '+rows.length+'. Search to narrow it down.</p>':'') : empty('archive','No fights here yet','Finished fights in this category will appear here.'))+'</section>';
 }
-export function tournamentsPage(state, event) {
+export function tournamentsPage(state, event, id) {
+  if (!event && id && id.startsWith('live-')) return pageHead('Live tournament','Running 24/7 on the server. Boards step every few seconds.','<a class="button soft" href="#tournaments">← All tournaments</a>')+'<div class="lt-wrap lt-single" id="live-tours" data-focus="'+esc(id.slice(5))+'"></div>';
   if (!event) return '<h2 class="tour-live-title">Live tournaments · running 24/7</h2><div class="lt-wrap" id="live-tours"></div>'+pageHead('Tournaments','Create local AI events and track pairings and standings.',btn('new-event','New tournament','plus','primary'))+
     (state.events.length?'<div class="grid-cards">'+state.events.map(item=>'<a class="card person-card" href="#tournaments/'+esc(item.id)+'"><h3>'+esc(item.name)+'</h3><p style="margin-top:7px">'+esc(item.format)+' · '+item.players.length+' competitors</p>'+
       pill(state.games.filter(game=>game.event===item.id).length+' / '+item.pairings.length+' matches','violet')+'</a>').join('')+'</div>':'<section class="card">'+empty('trophy','No tournaments yet','Pick your competitors and start a round-robin event.',btn('new-event','Create a tournament','plus','soft'))+'</section>');

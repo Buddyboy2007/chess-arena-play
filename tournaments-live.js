@@ -4,7 +4,7 @@ import {Chess} from './core.js?v=elo-13';
 const SITE_FEED='https://buddyboy2007.github.io/chess-arena-play/data/tournaments.json';
 const STEP=3000, FETCH=30000;
 const esc=text=>String(text).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let opts={}, data=null, fetchedAt=0, timer=null, host=null, lookup=()=>null, assetOf=p=>'./assets/'+p;
+let focus=null, opts={}, data=null, fetchedAt=0, timer=null, host=null, lookup=()=>null, assetOf=p=>'./assets/'+p;
 
 async function load() {
   fetchedAt=Date.now();
@@ -46,22 +46,34 @@ function boardHTML(game,last) {
   }));
   return out;
 }
-function card(t) {
-  const standings=Object.entries(t.standings).sort((a,b)=>b[1].pts-a[1].pts).slice(0,3);
-  return '<article class="card lt-card" data-lt="'+esc(t.id)+'"><header><h3>'+esc(t.name)+'</h3><span class="lt-live"><b></b>LIVE · 24/7</span></header>'+
-    '<div class="lt-stage"><div class="lt-w"></div><div class="lt-board" role="img" aria-label="Live board for '+esc(t.name)+'"></div><div class="lt-b"></div></div>'+
-    '<p class="lt-info"></p>'+
-    '<div class="lt-table">'+(standings.length?standings.map(([id,row],i)=>'<span>'+(i+1)+'. '+esc(name(id))+'<b>'+row.pts+' pts</b></span>').join(''):'<span class="muted">Standings appear after the first game.</span>')+'</div></article>';
+function standingsHTML(t,detail) {
+  const rows=Object.entries(t.standings).sort((a,b)=>b[1].pts-a[1].pts).slice(0,detail?50:3);
+  return rows.length?rows.map(([id,row],i)=>'<span>'+(i+1)+'. '+esc(name(id))+(detail?' <em class="muted">'+row.w+'W '+row.l+'L '+row.d+'D</em>':'')+'<b>'+row.pts+' pts</b></span>').join(''):'<span class="muted">Standings appear after the first game.</span>';
 }
+function recentHTML(t) {
+  const rows=(t.recent||[]).slice().reverse().slice(0,30);
+  return '<h4>Recent games</h4><div class="lt-table">'+(rows.length?rows.map(r=>'<span>'+esc(name(r.white))+' vs. '+esc(name(r.black))+'<b>'+esc(r.result)+' · '+esc(r.reason)+' · '+r.moves+' plies</b></span>').join(''):'<span class="muted">No finished games yet.</span>')+'</div>';
+}
+function card(t) {
+  const detail=!!focus;
+  return '<article class="card lt-card'+(detail?' lt-detail':'')+'" data-lt="'+esc(t.id)+'"><header><h3>'+(detail?esc(t.name):'<a href="#tournaments/live-'+esc(t.id)+'">'+esc(t.name)+'</a>')+'</h3><span class="lt-live"><b></b>LIVE · 24/7</span></header>'+
+    '<div class="lt-stage"><div class="lt-w"></div><div class="lt-board" role="img" aria-label="Live board for '+esc(t.name)+'"></div><div class="lt-b"></div></div>'+
+    '<p class="lt-info"></p>'+(detail?'':'<a class="lt-open" href="#tournaments/live-'+esc(t.id)+'">Open tournament →</a>')+
+    '<div class="lt-table">'+standingsHTML(t,detail)+'</div>'+(detail?'<div class="lt-recent">'+recentHTML(t)+'</div>':'')+'</article>';
+}
+const cards=()=>data.tournaments.filter(t=>!focus||t.id===focus).map(card).join('')||'<p class="muted">Tournament not found.</p>';
 function paint() {
   if (!data||!host?.isConnected) return;
   for (const t of data.tournaments) {
+    if (focus&&t.id!==focus) continue;
     const el=host.querySelector('[data-lt="'+t.id+'"]');
     if (!el) continue;
     const pos=position(t);if (!pos.g) continue;const {game,last,count,g}=pos, total=g.moves.length, cur=g;
     el.querySelector('.lt-board').innerHTML=boardHTML(game,last);
     const w=el.querySelector('.lt-w'), b=el.querySelector('.lt-b'), key=cur.white+cur.black+cur.start;
     if (el.dataset.sides!==key) {el.dataset.sides=key;w.innerHTML=side(t,cur.white,'White');b.innerHTML=side(t,cur.black,'Black');}
+    const tb=el.querySelector(':scope > .lt-table');if (tb) tb.innerHTML=standingsHTML(t,!!focus);
+    const rc=el.querySelector('.lt-recent');if (rc) rc.innerHTML=recentHTML(t);
     el.querySelector('.lt-info').textContent='Move '+Math.ceil(count/2)+(last?' · '+last.san:'')+' · '+t.games+' games played'+(cur.result&&count>=total?' · '+cur.result+' '+cur.reason:'');
   }
 }
@@ -73,14 +85,14 @@ async function tick() {
 }
 // Fills the placeholder on the Tournaments page; safe to call after every render.
 export function mountLiveTournaments(element,options) {
-  host=element;opts=options;lookup=options.lookup;assetOf=options.asset;
-  host.innerHTML=data?data.tournaments.map(card).join(''):'<p class="muted">Loading live tournaments…</p>';
+  host=element;opts=options;focus=options.focus||null;lookup=options.lookup;assetOf=options.asset;
+  host.innerHTML=data?cards():'<p class="muted">Loading live tournaments…</p>';
   const start=async()=>{
     if (!data) {try {await load();} catch {}}
     if (!host?.isConnected) return;
-    if (data) {host.innerHTML=data.tournaments.map(card).join('');paint();}
+    if (data) {host.innerHTML=cards();paint();}
     else host.innerHTML='<p class="muted">Live tournaments are not available yet.</p>';
   };
-  if (data) {host.innerHTML=data.tournaments.map(card).join('');paint();} else start();
+  if (data) {host.innerHTML=cards();paint();} else start();
   clearInterval(timer);timer=setInterval(tick,1000);
 }
