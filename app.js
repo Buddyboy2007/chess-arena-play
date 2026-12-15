@@ -57,6 +57,10 @@ const allowedPages = ['arena','play','home','players','create','rankings','count
 let route = getRoute();
 let state;
 const SPEEDUP=3;
+// Speedrun: bot-vs-bot arena matches play at 100x until switched off.
+let speedOn=localStorage.getItem('chess-arena-speedrun')==='on';
+const SPEEDRUN=100;
+const speedrunning=game=>speedOn && game.white.type==='bot' && game.black.type==='bot';
 let autoMain=localStorage.getItem('chess-arena-auto')!=='off';
 const autoModes=['players','ai','both'];
 const autoMode=()=>{const mode=localStorage.getItem('chess-arena-mode');return autoModes.includes(mode)?mode:'both';};
@@ -650,8 +654,9 @@ function aiResponse({token,move,error}) {
     if (token!==pending || state.live.result || activeSeat().type!=='bot' || state.live.turnStarted===null) return;
     const now=Date.now();
     // Auto speed-up: a move lands every 5–10 s, but the clock is charged the longer "real" thinking time.
-    const sped=autoMain && state.live.white.type==='bot' && state.live.black.type==='bot';
-    const real=sped?Math.round((now-requestStarted)*SPEEDUP):now-requestStarted;
+    const run=speedrunning(state.live);
+    const sped=run || (autoMain && state.live.white.type==='bot' && state.live.black.type==='bot');
+    const real=sped?Math.round((now-requestStarted)*(run?SPEEDRUN:SPEEDUP)):now-requestStarted;
     const mover=rules.turn();
     afterMove({from:move.from,to:move.to,promotion:move.promotion},real,now);
     if (sped && state.live.clocks[mover]!==null && state.live.clocks[mover]!==undefined) state.live.clocks[mover]=Math.max(1000,state.live.clocks[mover]-(real-(now-requestStarted)));
@@ -667,6 +672,7 @@ function thinkTime() {
   // User-run simulation queues stay instant; every other bot move: under 10 min on the clock = 1–2 s, otherwise 5–10 s.
   const queued=state.job?.running && !state.job.arena;
   if (queued) return 0;
+  if (speedrunning(game)) return 0;
   const seconds=(presets[game.control]||[])[1];
   const quick=seconds!==null && seconds!==undefined && seconds<600;
   return Math.round(quick?1000+Math.random()*1000:5000+Math.random()*5000);
@@ -674,7 +680,7 @@ function thinkTime() {
 function scheduleAI() {
   clearTimeout(timer);
   if (state.live.result || state.live.turnStarted===null || activeSeat().type!=='bot') return;
-  const speed=state.job?.running?Math.min(state.speed,55):state.speed;
+  const speed=speedrunning(state.live)?0:state.job?.running?Math.min(state.speed,55):state.speed;
   timer=setTimeout(askAI,speed);
 }
 function tick() {
@@ -1005,7 +1011,7 @@ let manualPause=false, dogPly=-1, dogGame=null, dogAt=Date.now();
 // Watchdog: if the bot-vs-bot main match goes quiet for 12 s (lost timer, dead engine, stray pause), restart its thinking.
 setInterval(()=>{
   const game=state.live;
-  if (!autoMain || manualPause || !game || game.result || route==='play') return;
+  if (!(autoMain||speedOn) || manualPause || !game || game.result || route==='play') return;
   if (game.white.type!=='bot' || game.black.type!=='bot') return;
   if (game!==dogGame || game.moves.length!==dogPly) {dogGame=game;dogPly=game.moves.length;dogAt=Date.now();return;}
   if (Date.now()-dogAt<12000) return;
@@ -1028,7 +1034,7 @@ function keepRunning() {
   if (state.job?.running || (state.job && state.job.index<state.job.pairs.length && state.job.event && !state.events.some(e=>e.id===state.job.event))) return;
   if (state.live && !state.live.result && state.live.moves.length && (state.live.white.type==='human'||state.live.black.type==='human')) return;
   // Auto off: once the main match is finished, nothing new starts. Auto on: carry on with a ranked pairing of similar Elo.
-  if (!autoMain && state.live?.result) return;
+  if (!autoMain && !speedOn && state.live?.result) return;
   const elo=id=>{const p=playerById(id);return p?ratingStats(state,p,null,null).rating:1200;};
   const last=state.live?.result?(elo(state.live.white.id)+elo(state.live.black.id))/2:null;
   // Arena matches are their own ranked pairings; championships and tournaments never play on this board.
@@ -1160,6 +1166,7 @@ const actions = {
   'new-play':()=>newMatch(true),
   'new-match':()=>newMatch(false),
   'auto-mode':el=>{if (autoModes.includes(el.dataset.mode)) {localStorage.setItem('chess-arena-mode',el.dataset.mode);state.autoMode=el.dataset.mode;render();if (autoMain&&state.live?.result) keepRunning();}},
+  'toggle-speedrun':()=>{speedOn=!speedOn;localStorage.setItem('chess-arena-speedrun',speedOn?'on':'off');state.speedrun=speedOn;render();if (speedOn) {if (state.live?.result) keepRunning(); else {stopPending();scheduleAI();}}},
   'toggle-auto-main':()=>{autoMain=!autoMain;localStorage.setItem('chess-arena-auto',autoMain?'on':'off');state.autoMain=autoMain;state.autoMode=autoMode();render();if (autoMain) keepRunning();},
   'go-create':()=>go('create'),
   'go-arena':()=>go('arena'),
@@ -1392,7 +1399,7 @@ window.addEventListener('pagehide',()=>{
     save();
   }
 });
-state.autoMain=autoMain;state.autoMode=autoMode();
+state.autoMain=autoMain;state.autoMode=autoMode();state.speedrun=speedOn;
 const syncLive=()=>{
   if (!watchRoom) return;
   if (watchRoom.matches.ratings) state.liveRatings=watchRoom.matches.ratings;
@@ -1411,6 +1418,8 @@ else if (state.job?.running) advanceJob();
 hideJunk();
 setTimeout(keepRunning,2500);
 setInterval(()=>{if (!document.hidden) keepRunning();},15000);
+// Speedrun finishes matches in seconds, so check for the next one every second.
+setInterval(()=>{if (speedOn && state.live?.result && !document.hidden) keepRunning();},1000);
 
 // The championship card repaints the moment its game changes (not on the 5 s cadence).
 let liveSig='';
