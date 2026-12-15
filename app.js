@@ -959,7 +959,7 @@ function keepRunning() {
   const fixedTurn=localStorage.getItem('chess-arena-next')==='fixed';
   const pool=fixedTurn
     ? state.players.filter(player=>FIXED_ROSTER.includes(player.id)&&!player.archived)
-    : matchPlayers(true).filter(player=>player.type==='bot'&&!player.archived&&!state.players.find(base=>base.id===player.rankedOf)?.engine);
+    : matchPlayers(true).filter(player=>player.type==='bot'&&!player.archived&&player.rankedOf&&!state.players.find(base=>base.id===player.rankedOf)?.engine);
   if (pool.length<2) return;
   localStorage.setItem('chess-arena-next',fixedTurn?'ranked':'fixed');
   const target=last===null?elo(pool[Math.floor(Math.random()*pool.length)].id):last;
