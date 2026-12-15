@@ -220,6 +220,7 @@ export function matchPage(state, ui, game, rules, page) {
   const status = game.result?'Completed':running?'In progress':game.moves.length?'Paused':'Ready';
   return pageHead(title,subtitle,topAction)+'<div class="match-grid"><section class="card board-card '+(ui.zoom?'zoomed':'')+'">'+
     '<div class="board-meta"><strong>'+symbol(isBots?'swords':'user')+' '+(isBots?'AI vs AI':game.white.type===game.black.type?'Local two-player':'Human vs AI')+'</strong><div>'+
+    (page==='arena'&&isBots?'<button type="button" class="button '+(state.autoMain!==false?'primary':'soft')+' auto-toggle" data-action="toggle-auto-main" aria-pressed="'+(state.autoMain!==false)+'" title="On: when this match ends, another ranked match with a similar Elo starts, forever. Off: stop after this match.">Auto: '+(state.autoMain!==false?'On':'Off')+'</button> ':'')+
     (running?'<span class="pill live"><span class="status-dot"></span>Live</span>':pill(status))+
     pill(presets[game.control][0]+(presets[game.control][1]===null?'':' '+(presets[game.control][1]<60?presets[game.control][1]+'s':presets[game.control][1]/60+'+'+presets[game.control][2])))+
     '</div></div>'+seatBar(state,game,ui.flip?'w':'b',rules)+boardView(ui,display,state.palette,humanTurn)+seatBar(state,game,ui.flip?'b':'w',rules,true)+
@@ -403,9 +404,15 @@ export function followPanelHtml(game, palette, auto = false) {
   const autoBtn='<button type="button" class="button '+(auto?'primary':'soft')+' auto-toggle" data-action="toggle-auto" aria-pressed="'+auto+'" title="When on, a finished match hands over to another ranked match with a similar Elo, forever">Auto: '+(auto?'On':'Off')+'</button>';
   if (!game) return '<section class="watch-follow"><p>Waiting for the next match…</p>'+autoBtn+'<button class="button soft" data-action="unfollow">Stop watching</button></section>';
   const position=shownGame(game,{});
-  const line=player=>'<div class="watch-player">'+avatar(player)+'<div><strong>'+esc(player.name)+' '+flag(player.country)+'</strong><p>'+fmt(player.start)+' Elo'+(player.fixed?' · Fixed':' · Ranked')+'</p></div></div>';
-  const moves=game.moves.slice(-16).map(move=>esc(move.san)).join(' ');
+  const used=color=>game.moves.filter(move=>move.color===color).reduce((sum,move)=>sum+(move.ms||0),0);
+  const base=color=>Math.max(0,600000-used(color));
+  const turn=position.board.turn();
+  const clock=(color)=>'<time class="follow-clock'+(!game.result&&turn===color?' ticking':'')+'" data-fclock="'+color+'" data-base="'+base(color)+'">'+clockText(base(color))+'</time>';
+  const line=(player,color)=>'<div class="watch-player">'+avatar(player)+'<div><strong>'+esc(player.name)+' '+flag(player.country)+'</strong><p>'+fmt(player.start)+' Elo'+(player.fixed?' · Fixed':' · Ranked')+'</p></div>'+clock(color)+'</div>';
+  const last=game.moves.at(-1);
+  const thought=last&&last.ms>0?'<p class="follow-thought">'+esc(last.san)+' — thought for '+(last.ms/1000).toFixed(1)+' s</p>':'';
+  const moves=game.moves.slice(-16).map(move=>esc(move.san)+(move.ms>0?'<small> '+(move.ms/1000).toFixed(1)+'s</small>':'')).join(' ');
   return '<section class="watch-follow" aria-label="Watching match"><div class="watch-card-head"><span class="watch-status">'+(game.result?(auto?'Finished — finding a similar match…':'Finished'):'● Live')+'</span><strong>Watching: '+esc(game.white.name+' vs. '+game.black.name)+'</strong>'+autoBtn+'<button class="button soft" data-action="unfollow">Stop watching</button></div>'+
-    '<div class="follow-body"><div class="follow-board">'+boardView({},position,palette,false,true)+'</div><div class="follow-info">'+line(game.black)+line(game.white)+
+    '<div class="follow-body"><div class="follow-board">'+boardView({},position,palette,false,true)+'</div><div class="follow-info">'+line(game.black,'b')+line(game.white,'w')+thought+
     '<p class="watch-last">'+(game.result?esc(game.result+' · '+game.reason):(position.board.turn()==='w'?'White':'Black')+' to move')+'</p><p class="follow-moves">'+(moves||'Starting position')+'</p></div></div></section>';
 }

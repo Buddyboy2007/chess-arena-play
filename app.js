@@ -1,12 +1,12 @@
 import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
-  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite } from './core.js?v=elo-7';
+  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats} from './core.js?v=elo-7';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-22';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-24';
 import { newGame } from './core.js?v=elo-7';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-3';
-import {createWatchRoom} from './watch.js?v=live-9';
+import {createWatchRoom} from './watch.js?v=live-11';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-2';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js?v=rank-1';
 
@@ -20,6 +20,7 @@ const getRoute = () => location.hash.slice(1).split('?')[0] || 'arena';
 const allowedPages = ['arena','play','home','players','create','rankings','countries','tournaments','history','settings'];
 let route = getRoute();
 let state;
+let autoMain=localStorage.getItem('chess-arena-auto')!=='off';
 let pending = 0;
 let timer = 0;
 let worker;
@@ -196,7 +197,7 @@ const viewingMatch = () => route==='arena' || route==='play';
 const canPlay = () => viewingMatch() && !state.live.result && activeSeat().type==='human' && (ui.ply===null||ui.ply===state.live.moves.length);
 
 let watchPaint=0, watchTimer=null, watchHtml='';
-let followSlot=null, followSig='', followRef=null, followAuto=false, followDone=0;
+let followChanged=Date.now(), followSlot=null, followSig='', followRef=null, followAuto=false, followDone=0;
 const slotGame=slot=>slot==='live'?state.live:(slot==null?null:watchRoom?.matches[+slot]?.game||null);
 const followedGame=()=>followRef;
 const eloOf=game=>[game.white,game.black].reduce((sum,p)=>sum+(watchRoom?.matches.ratings?.[p.id]?.elo??p.start??1200),0)/2;
@@ -214,7 +215,7 @@ function syncFollow() {
     .filter(o=>o.g&&!o.g.result&&o.g.white.type==='bot'&&o.g.black.type==='bot')
     .sort((x,y)=>Math.abs(eloOf(x.g)-base)-Math.abs(eloOf(y.g)-base));
   const pick=options[Math.floor(Math.random()*Math.min(2,options.length))];
-  if (pick) {followSlot=pick.s;followRef=pick.g;followDone=0;followSig='';watchPaint=0;renderWatchRoom();}
+  if (pick) {followSlot=pick.s;if (pick.s!=='live') watchRoom.hold(pick.s); else watchRoom.release();followRef=pick.g;followDone=0;followSig='';watchPaint=0;renderWatchRoom();}
   else {const cur2=slotGame(followSlot); if (cur2&&cur2!==followRef&&!cur2.result){followRef=cur2;followDone=0;}}
 }
 document.addEventListener('click',event=>{
@@ -224,6 +225,7 @@ document.addEventListener('click',event=>{
   if (auto) {followAuto=!followAuto;followDone=0;followSig='';const box=root.querySelector('#watch-follow-box');if (box) box.innerHTML=followPanelHtml(followRef,state.palette,followAuto);return;}
   if (!stop && !card) return;
   followSlot=stop?null:card.dataset.slot; followSig=''; followRef=null; watchPaint=0;
+  if (followSlot!=null && followSlot!=='live') watchRoom.hold(followSlot); else watchRoom.release();
   syncFollow();
   renderWatchRoom();
   if (followSlot!=null) root.querySelector('#watch-follow-box')?.scrollIntoView({block:'nearest',behavior:'smooth'});
@@ -238,8 +240,14 @@ setInterval(()=>{
   const sig=g?(g.white.id+g.black.id+':'+g.moves.length+':'+(g.result||'')+followSlot+followAuto):'none';
   if (sig===followSig) return;
   followSig=sig;
+  followChanged=Date.now();
   box.innerHTML=followPanelHtml(g,state.palette,followAuto);
 },1000);
+// Clock of the side to move runs down between moves.
+setInterval(()=>{
+  const el=root.querySelector('.follow-clock.ticking');
+  if (el) el.textContent=clockText(Math.max(0,+el.dataset.base-(Date.now()-followChanged)));
+},250);
 function renderWatchRoom() {
   // The three live boards repaint at most once every 5 seconds.
   const wait=5000-(Date.now()-watchPaint);
@@ -516,6 +524,7 @@ function aiResponse({token,move,error}) {
 function thinkTime() {
   const game=state.live;
   if (state.job?.running) return 0;
+  if (followSlot==='live') return Math.round(1000+Math.pow(Math.random(),1.4)*9000);
   const factor=state.speed>=650?1:state.speed>=260?.35:0;
   if (!factor) return 0;
   const [,seconds,increment]=presets[game.control]||[];
@@ -829,12 +838,17 @@ function keepRunning() {
   if (route==='play') return;
   if (state.job?.running || (state.job && state.job.index<state.job.pairs.length && state.job.event && !state.events.some(e=>e.id===state.job.event))) return;
   if (state.live && !state.live.result && state.live.moves.length && (state.live.white.type==='human'||state.live.black.type==='human')) return;
-  // One game at a time, alternating so both championships keep moving.
+  // Auto off: once the main match is finished, nothing new starts. Auto on: carry on with a ranked pairing of similar Elo.
+  if (!autoMain && state.live?.result) return;
+  const elo=id=>{const p=playerById(id);return p?ratingStats(state,p,null,null).rating:1200;};
+  const last=state.live?.result?(elo(state.live.white.id)+elo(state.live.black.id))/2:null;
   const open=standing.map(def=>state.events.filter(entry=>entry.standing===def.key).at(-1)).filter(event=>event&&!eventDone(event));
   const progress=event=>state.games.filter(game=>game.event===event.id).length/event.pairings.length;
-  const event=open.sort((x,y)=>progress(x)-progress(y))[0];
-  if (!event) return;
-  const pair=event.pairings.find(entry=>!state.games.some(game=>game.event===event.id&&game.pairing===entry.id));
+  const choices=open.sort((x,y)=>progress(x)-progress(y)).flatMap(event=>event.pairings
+    .filter(entry=>!state.games.some(game=>game.event===event.id&&game.pairing===entry.id)).slice(0,last===null?1:40).map(pair=>({event,pair})));
+  if (!choices.length) return;
+  if (last!==null) choices.sort((x,y)=>Math.abs((elo(x.pair.white)+elo(x.pair.black))/2-last)-Math.abs((elo(y.pair.white)+elo(y.pair.black))/2-last));
+  const {event,pair}=choices[last===null?0:Math.floor(Math.random()*Math.min(3,choices.length))];
   stopPending();
   state.job={name:event.name,pairs:[{...pair,gameId:null}],index:0,control:event.control,rated:event.rated,event:event.id,running:true};
   advanceJob();
@@ -931,6 +945,7 @@ const actions = {
   },
   'new-play':()=>newMatch(true),
   'new-match':()=>newMatch(false),
+  'toggle-auto-main':()=>{autoMain=!autoMain;localStorage.setItem('chess-arena-auto',autoMain?'on':'off');state.autoMain=autoMain;render();if (autoMain) keepRunning();},
   'go-create':()=>go('create'),
   'go-arena':()=>go('arena'),
   'go-history':()=>go('history'),
@@ -1148,6 +1163,7 @@ window.addEventListener('pagehide',()=>{
     save();
   }
 });
+state.autoMain=autoMain;
 watchRoom=createWatchRoom(playerById,renderWatchRoom);
 render();
 setInterval(()=>{if (route==='arena'&&!document.hidden) watchRoom.tick();},5000);

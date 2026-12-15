@@ -26,14 +26,30 @@ export function createWatchRoom(getPlayer, onChange) {
     }
     return true;
   }
+  const thinkMs=()=>Math.round(1000+Math.pow(Math.random(),1.4)*9000);
   function receive({token,move}) {
     const match=matches.find(entry=>entry.pending?.token===token);
     if (!match) return;
+    if (!move) {match.pending=null;return;}
+    if (match.held && !match.game?.result) {
+      // The followed match thinks for 1–10 s per move, so it never races or freezes.
+      const think=thinkMs(), game=match.game;
+      match.pending.started=Date.now()+think;
+      setTimeout(()=>{
+        if (match.pending?.token!==token || match.game!==game) return;
+        match.pending=null;
+        play(match,move,think);
+        if (!match.game.result) step(match);
+      },think);
+      return;
+    }
     match.pending=null;
-    if (!move) return;
+    play(match,move,0);
+  }
+  function play(match,move,think) {
     try {
       const before=match.board.fen();
-      let result=appendMove(match.game,match.board,move,null,0);
+      let result=appendMove(match.game,match.board,move,null,think);
       match.game.moves.at(-1).eval=evaluate(match.board);
       try {match.game.moves.at(-1).grade=gradeMove(before,match.game.moves.at(-1));} catch {}
       if (!result && claimable(match.board)) result=['1/2-1/2','Draw claimed'];
@@ -96,6 +112,7 @@ export function createWatchRoom(getPlayer, onChange) {
       // Grades are computed by the runner; searching here would freeze the page for ~100 ms a move.
       reveal(match,saved.moves[n]);
       changed=true;
+      match.moved=Date.now();
     }
     if (saved.result && !match.game.result && match.game.moves.length===saved.moves.length) {
       [match.game.result,match.game.reason]=[saved.result,saved.reason];
@@ -110,7 +127,7 @@ export function createWatchRoom(getPlayer, onChange) {
       const white=getPlayer(saved.white), black=getPlayer(saved.black);
       if (!white || !black) return;
       const current=matches[i];
-      if (current.local && current.consumed===data.updated) return;
+      if (current.held || (current.local && current.consumed===data.updated)) return;
       const same=current.game && current.game.white.id===saved.white && current.game.black.id===saved.black
         && current.game.moves.length<=saved.moves.length
         && current.game.moves.every((m,n)=>m.from===saved.moves[n].from && m.to===saved.moves[n].to);
@@ -119,6 +136,7 @@ export function createWatchRoom(getPlayer, onChange) {
         const game=newGame(white,black,{control:'unlimited',rated:false});
         matches[i]={...current,game,board:new Chess(),saved,finished:0,local:false,pending:null};
       }
+      if (!matches[i].moved) matches[i].moved=Date.now();
       advance(matches[i]);
     });
     matches.records=data.records||{};
@@ -139,12 +157,27 @@ export function createWatchRoom(getPlayer, onChange) {
   }
   matches.forEach(startMatch);
   refresh();
-  return {matches,tick:()=>{
+  return {matches,
+  // Take a slot over from the shared recording so the followed game keeps moving on its own.
+  hold:slot=>{
+    matches.forEach(match=>{match.held=false;});
+    const match=matches[+slot];
+    if (!match||!match.game) return;
+    match.held=true;
+    if (match.saved && !match.local) {match.local=true;match.consumed=matches.updated;match.saved=null;match.finished=match.game.result?match.finished:0;}
+    if (!match.game.result) step(match);
+  },
+  release:()=>matches.forEach(match=>{match.held=false;}),
+  tick:()=>{
     if (remote && Date.now()-loadedAt>30000) refresh();
     let changed=false;
     for (const match of matches) {
       if (match.saved && !match.local) {
         if (advance(match)) changed=true;
+        // The shared recording ran out (the runner is behind): carry on locally instead of freezing.
+        if (match.game && !match.game.result && match.game.moves.length>=match.saved.moves.length && !match.saved.result && Date.now()-(match.moved||0)>12000) {
+          match.local=true; match.consumed=matches.updated; match.saved=null; match.finished=0;
+        }
         // When the shared run has ended, this slot carries on with its own game until new data arrives.
         if (match.finished && Date.now()-match.finished>8000) {
           match.local=true; match.consumed=matches.updated; match.saved=null; match.finished=0; match.game=null;

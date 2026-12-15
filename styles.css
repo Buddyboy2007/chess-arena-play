@@ -341,3 +341,4 @@ dialog.game-over .dialog-head .icon-btn{position:absolute;right:10px;top:12px;ba
 .follow-moves{font-size:12px;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}
 @media(max-width:700px){.follow-body{grid-template-columns:1fr}}
 .watch-follow .watch-card-head .auto-toggle{margin-left:auto}.watch-follow .watch-card-head .auto-toggle+.button{margin-left:0}
+.follow-clock{margin-left:auto;font:700 18px ui-monospace,monospace;background:#262421;color:#fff;border-radius:6px;padding:3px 9px}.follow-clock.ticking{background:#81b64c;color:#10170a}.follow-thought{font-weight:600;margin:6px 0}.follow-moves small{opacity:.6}
