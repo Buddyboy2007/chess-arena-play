@@ -31,12 +31,13 @@ function engineLogo(player) {
   return 'data:image/svg+xml;utf8,'+encodeURIComponent(svg);
 }
 const engineInitials = name => { const words=name.replace(/[^A-Za-z0-9 ]/g,'').trim().split(/\s+/); return (words.length>1?words.map(w=>w[0]).join(''):name.slice(0,2)).slice(0,3); };
+const logoIds = new Set('stockfish leela alphazero komodo houdini rybka deepblue torch plentychess pawnocchio coda integral cinder obsidian alexandria hobbes stormphrax viridithas astra berserk dragon tarnished halogen maia1900 maia1500 maia1100'.split(' '));
 export function avatar(player, classes = '') {
   const color = /^#[0-9a-f]{6}$/i.test(player.color) ? player.color : '#754bec';
   const image = /^data:image\/(?:png|webp|jpeg);base64,[a-z0-9+/=]+$/i.test(player.image || '') ? player.image : '';
   const portrait = portraitInfo(player.portrait);
   const provided = portrait ? '<span class="art" style="background-image:url(\''+asset(portrait.path)+'\');background-size:'+portrait.sizing+';background-position:'+portrait.position+'"></span>' : esc(initials(player.name));
-  if (player.engine && !image) return '<span class="avatar cpu '+classes+'" aria-hidden="true" style="--avatar:'+color+'"><img src="'+engineLogo(player)+'" alt=""><i class="cpu-mark">CPU</i></span>';
+  if (player.engine && !image) return '<span class="avatar cpu '+classes+'" aria-hidden="true" style="--avatar:'+color+'"><img src="'+(logoIds.has(player.id)?asset('ai/'+player.id+'.png'):engineLogo(player))+'" alt="" onerror="this.onerror=null;this.src=this.dataset.f" data-f="'+engineLogo(player)+'"><i class="cpu-mark">CPU</i></span>';
   return '<span class="avatar '+(player.engine?'cpu ':'')+classes+'" aria-hidden="true" style="--avatar:'+color+'">'+(image ? '<img src="'+image+'" alt="">' : provided)+(player.engine?'<i class="cpu-mark">CPU</i>':'')+'</span>';
 }
 export const option = (value,label,selected) => '<option value="'+esc(value)+'"'+(value === selected?' selected':'')+'>'+esc(label)+'</option>';
