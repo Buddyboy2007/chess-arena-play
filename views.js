@@ -401,7 +401,7 @@ export function historyPage(state, ui) {
     (rows.length?historyRows(rows):empty('archive',state.games.length?'No matching games':'No games in your archive',state.games.length?'Try a different search.':'Finish a game or import a PGN to start your match archive.',state.games.length?'':btn('go-arena','Open AI Arena','radio','primary')))+'</section>';
 }
 export function tournamentsPage(state, event) {
-  if (!event) return pageHead('Tournaments','Create local AI events and track pairings and standings.',btn('new-event','New tournament','plus','primary'))+
+  if (!event) return '<h2 class="tour-live-title">Live tournaments · running 24/7</h2><div class="lt-wrap" id="live-tours"></div>'+pageHead('Tournaments','Create local AI events and track pairings and standings.',btn('new-event','New tournament','plus','primary'))+
     (state.events.length?'<div class="grid-cards">'+state.events.map(item=>'<a class="card person-card" href="#tournaments/'+esc(item.id)+'"><h3>'+esc(item.name)+'</h3><p style="margin-top:7px">'+esc(item.format)+' · '+item.players.length+' competitors</p>'+
       pill(state.games.filter(game=>game.event===item.id).length+' / '+item.pairings.length+' matches','violet')+'</a>').join('')+'</div>':'<section class="card">'+empty('trophy','No tournaments yet','Pick your competitors and start a round-robin event.',btn('new-event','Create a tournament','plus','soft'))+'</section>');
   const results = state.games.filter(game=>game.event===event.id);
