@@ -442,3 +442,4 @@ dialog.game-over .dialog-head .icon-btn{position:absolute;right:10px;top:12px;ba
 /* The winner card sits at the right edge so the finished board stays visible. */
 dialog.game-over{position:fixed;inset:50% 16px auto auto;margin:0;transform:translateY(-50%);width:min(340px,calc(100% - 28px))}
 dialog.game-over::backdrop{background:transparent}
+.archive-tabs{display:flex;flex-wrap:wrap;gap:8px}

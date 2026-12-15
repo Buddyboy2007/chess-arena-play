@@ -6,6 +6,7 @@ import {Chess, starterPlayers, claimable} from '../core.js';
 import {chooseMove} from '../engine.js';
 
 const FILE = new URL('../data/tournaments.json', import.meta.url);
+const ARCHIVE = new URL('../data/tournament-archive.json', import.meta.url);
 const RUN_MS = Number(process.env.RUN_SECONDS ?? 270) * 1000;
 const PLY_MS = Number(process.env.PLY_SECONDS ?? 10) * 1000;
 const MOVE_LIMIT = 160, LOOKAHEAD_MS = 12 * 60 * 1000, GAP_MS = 20000;
@@ -34,6 +35,24 @@ function load() {
   });
   return {updated:null, tournaments};
 }
+// Every finished tournament game is kept in full (compact moves) so the Archive page can play it back.
+function loadArchive() {
+  if (existsSync(ARCHIVE)) try { return JSON.parse(readFileSync(ARCHIVE, 'utf8')); } catch {}
+  return {games:[]};
+}
+const archive = loadArchive();
+const archived = new Set(archive.games.map(a => a.id));
+function archiveFinished(t, now) {
+  for (const g of t.timeline) {
+    const done = g.result && (g.moves.at(-1)?.at ?? g.start) <= now;
+    const id = t.id + '-' + g.start;
+    if (!done || archived.has(id)) continue;
+    archived.add(id);
+    archive.games.push({id, tournament:t.id, name:t.name, white:g.white, black:g.black, result:g.result, reason:g.reason,
+      date:new Date(g.moves.at(-1)?.at ?? g.start).toISOString(),
+      moves:g.moves.map(m => m.from + m.to + (m.promotion || '')).join(' ')});
+  }
+}
 function settle(t, g, result, reason) {
   g.result = result; g.reason = reason;
   const row = id => (t.standings[id] ??= {w:0, d:0, l:0, pts:0});
@@ -60,6 +79,7 @@ function step(t, g, at) {
 }
 // Extend each timeline until it covers the next LOOKAHEAD_MS.
 function topUp(t, def, now) {
+  archiveFinished(t, now);
   const horizon = now + LOOKAHEAD_MS;
   for (;;) {
     let g = t.timeline.at(-1);
@@ -73,7 +93,7 @@ function topUp(t, def, now) {
 
 const data = load();
 const end = Date.now() + RUN_MS;
-const save = () => { data.updated = new Date().toISOString(); writeFileSync(FILE, JSON.stringify(data) + '\n'); };
+const save = () => { data.tournaments.forEach(t => archiveFinished(t, Date.now())); writeFileSync(ARCHIVE, JSON.stringify(archive) + '\n'); data.updated = new Date().toISOString(); writeFileSync(FILE, JSON.stringify(data) + '\n'); };
 do {
   data.tournaments.forEach((t, i) => topUp(t, defs[i], Date.now()));
   if (Date.now() + 30000 < end) await sleep(30000); else break;

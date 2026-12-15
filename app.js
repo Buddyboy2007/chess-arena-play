@@ -1,9 +1,9 @@
 import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
-  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, rankedEloLocked, rankedEloOverride, tier, poolFor} from './core.js?v=cat-1-s';
+  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, rankedEloLocked, rankedEloOverride, tier, poolFor} from './core.js?v=cat-1-s-a';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, rivalPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=cat-1-s';
-import { newGame } from './core.js?v=cat-1-s';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, archivePage, tournamentsPage, settingsPage, rivalPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=cat-1-s-a';
+import { newGame } from './core.js?v=cat-1-s-a';
 import {starterImages} from './starter-images.js?v=1';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-5';
@@ -53,7 +53,7 @@ function hideJunk() {
 }
 const visiblePlayers = () => state.players.filter(player=>!player.archived);
 const getRoute = () => location.hash.slice(1).split('?')[0] || 'arena';
-const allowedPages = ['arena','rival','play','home','players','create','rankings','countries','tournaments','history','settings'];
+const allowedPages = ['arena','rival','play','home','players','create','rankings','countries','tournaments','history','archive','settings'];
 let route = getRoute();
 let state;
 const SPEEDUP=3;
@@ -178,9 +178,41 @@ function graph(canvas) {
   const [endX,endY]=xy(points.at(-1),points.length-1);
   ctx.beginPath();ctx.arc(endX,endY,3,0,Math.PI*2);ctx.fill();
 }
+// The 24/7 tournaments run on the server: their finished games come from data/tournament-archive.json and play back here like any other.
+let serverGames=[], serverArchiveAt=0;
+const gameById = id => state.games.find(game=>game.id===id) || serverGames.find(game=>game.id===id);
+function serverGame(entry) {
+  const sides=[entry.white,entry.black].map(id=>{
+    const p=playerById(id);
+    return p?{...p}:{id,name:id.replace(/^melee-/,'').replace(/-ranked$/,''),type:'bot',color:'#754bec'};
+  });
+  const board=new Chess(), moves=[];
+  for (const code of entry.moves.split(' ').filter(Boolean)) {
+    let move;
+    try {move=board.move({from:code.slice(0,2),to:code.slice(2,4),promotion:code[4]});} catch {break;}
+    moves.push({from:move.from,to:move.to,promotion:move.promotion,san:move.san,color:move.color,captured:move.captured,fen:move.after,eval:null,ms:0});
+  }
+  return {id:entry.id,white:sides[0],black:sides[1],control:'classical',rated:false,fen:DEFAULT_POSITION,moves,clocks:{w:null,b:null},turnStarted:null,
+    date:entry.date,finished:entry.date,result:entry.result,reason:entry.reason,event:entry.tournament,pairing:'',changes:{},tournamentName:entry.name,fromServer:true};
+}
+async function loadServerArchive() {
+  if (Date.now()-serverArchiveAt<60000) return;
+  serverArchiveAt=Date.now();
+  try {
+    const stamp='?t='+Math.floor(Date.now()/60000);
+    let response=null;
+    if (!location.hostname.endsWith('github.io')) try {response=await fetch('https://buddyboy2007.github.io/chess-arena-play/data/tournament-archive.json'+stamp,{cache:'no-store'});} catch {response=null;}
+    if (!response?.ok) response=await fetch('./data/tournament-archive.json'+stamp,{cache:'no-store'});
+    if (!response.ok) return;
+    const data=await response.json();
+    const had=serverGames.length;
+    serverGames=(data.games||[]).map(serverGame);
+    if (serverGames.length!==had && /^archive|^history/.test(route)) render();
+  } catch {}
+}
 function findViewGame() {
   const [page,id] = route.split('/');
-  return page==='history' && id ? state.games.find(game=>game.id===id) : state.live;
+  return page==='history' && id ? gameById(id) : state.live;
 }
 function resetBoardUI() {
   ui.ply = null;
@@ -212,8 +244,9 @@ function render() {
     main = tournamentsPage(state,event);
     if (event && state.live.event===event.id) main += '<h2 class="tour-live-title">Live tournament match</h2>'+matchPage(state,ui,state.live,rules,'tournaments');
   }
+  else if (page==='archive') {loadServerArchive();main = archivePage(state,ui,id||'all',serverGames);}
   else if (page==='history') {
-    const game = state.games.find(entry=>entry.id===id);
+    const game = gameById(id);
     main = game ? matchPage(state,ui,game,loadGame(game),page) : historyPage(state,ui);
   } else if (page==='settings') main = settingsPage(state);
   else main = empty('circle-help','Page unavailable','Browse your workspace from the navigation.');

@@ -23,7 +23,7 @@ jobs:
         run: |
           git config user.name "ChessBrawl tournaments"
           git config user.email "actions@users.noreply.github.com"
-          git add data/tournaments.json
+          git add data/tournaments.json data/tournament-archive.json
           git diff --cached --quiet || (git commit -m "Advance live tournaments" && git pull --rebase -q && git push)
       - name: Chain next run
         if: always()

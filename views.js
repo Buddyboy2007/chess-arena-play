@@ -3,7 +3,7 @@ import {imageSrc} from './images.js?v=img-2';
 import {sideIntents} from './intents.js?v=intent-1';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf} from './core.js?v=cat-1-s';
+import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf, ARCHIVE_TABS, archiveCategory} from './core.js?v=cat-1-s-a';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
@@ -73,7 +73,7 @@ export const empty = (icon,heading,description,button = '') => '<div class="empt
 const repository = 'https://github.com/Buddyboy2007/chess-arena-play';
 
 const nav = [
-  ['Play & watch', [['home','Overview','house'],['play','Play','swords'],['arena','AI Arena','radio'],['rival','Closest match','target'],['history','Match history','archive']]],
+  ['Play & watch', [['home','Overview','house'],['play','Play','swords'],['arena','AI Arena','radio'],['rival','Closest match','target'],['history','Match history','archive'],['archive','Archive','book-open']]],
   ['Competition', [['players','Players','users'],['create','Create player','wand-sparkles'],['rankings','Rankings','chart-no-axes-column'],['tournaments','Tournaments','trophy'],['countries','Countries','globe']]]
 ];
 export function shell(route, state, ui, view) {
@@ -402,6 +402,24 @@ export function historyPage(state, ui) {
   return pageHead('Match history','Review completed games, results, and rating changes.',btn('import-pgn','Import PGN','upload','soft'))+
     '<div class="filters"><input data-filter="historySearch" type="search" placeholder="Find a match" aria-label="Search match history" value="'+esc(ui.historySearch)+'"></div><section class="card">'+
     (rows.length?historyRows(rows):empty('archive',state.games.length?'No matching games':'No games in your archive',state.games.length?'Try a different search.':'Finish a game or import a PGN to start your match archive.',state.games.length?'':btn('go-arena','Open AI Arena','radio','primary')))+'</section>';
+}
+export function archivePage(state, ui, tab = 'all', extra = []) {
+  const query = ui.historySearch.trim().toLowerCase();
+  const tagged = [...state.games, ...extra].sort((x, y) => String(x.finished || x.date).localeCompare(String(y.finished || y.date))).map(game => ({game, cat: archiveCategory(state, game)}));
+  const count = key => key === 'all' ? tagged.length : tagged.filter(entry => entry.cat === key).length;
+  const names = Object.fromEntries(ARCHIVE_TABS);
+  const rows = tagged.filter(entry => (tab === 'all' || entry.cat === tab) &&
+    [entry.game.white.name, entry.game.black.name, entry.game.reason, state.events.find(item => item.id === entry.game.event)?.name || entry.game.tournamentName || ''].join(' ').toLowerCase().includes(query)).reverse();
+  const line = ({game, cat}) => {
+    const event = game.event ? (state.events.find(item => item.id === game.event) || (game.tournamentName ? {name: game.tournamentName} : null)) : null;
+    return '<div class="result-line"><a class="table-player" href="#history/'+esc(game.id)+'">'+avatar(game.white,'tiny')+' '+esc(game.white.name)+' vs. '+avatar(game.black,'tiny')+' '+esc(game.black.name)+'</a>'+
+      pill(game.result,'violet')+'<span class="small muted">'+esc(names[cat])+(event?' \u00b7 '+esc(event.name):'')+'</span>'+
+      '<span class="small muted">'+esc(game.reason)+'</span><span class="small muted">'+esc(game.date.slice(0,10))+'</span></div>';
+  };
+  return pageHead('Archive','Every finished fight, sorted by who fought. Open any one to play it back.')+
+    '<div class="filters archive-tabs">'+ARCHIVE_TABS.map(([key,label]) => '<a class="button '+(key===tab?'primary':'soft')+'" href="#archive/'+key+'">'+esc(label)+' ('+count(key)+')</a>').join('')+'</div>'+
+    '<div class="filters"><input data-filter="historySearch" type="search" placeholder="Find a fight, fighter or tournament" aria-label="Search archive" value="'+esc(ui.historySearch)+'"></div><section class="card">'+
+    (rows.length ? rows.slice(0,400).map(line).join('') + (rows.length>400?'<p class="small muted" style="padding:10px">Showing the latest 400 of '+rows.length+'. Search to narrow it down.</p>':'') : empty('archive','No fights here yet','Finished fights in this category will appear here.'))+'</section>';
 }
 export function tournamentsPage(state, event) {
   if (!event) return '<h2 class="tour-live-title">Live tournaments · running 24/7</h2><div class="lt-wrap" id="live-tours"></div>'+pageHead('Tournaments','Create local AI events and track pairings and standings.',btn('new-event','New tournament','plus','primary'))+
