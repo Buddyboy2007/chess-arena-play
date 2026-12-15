@@ -380,21 +380,31 @@ let overTimer=0;
 function overRow(game,player,color,index) {
   const draw=game.result==='1/2-1/2';
   const reason=game.reason||'';
-  const change=game.changes?.[player.id];
-  const delta=change?change.after-change.before:null;
+  let change=game.changes?.[player.id];
   const won=!draw && game.result===(color==='w'?'1-0':'0-1');
+  let estimated=false;
+  if (!change && game.rated===false) {
+    // Exhibition boards: estimate the swing from the Elo gap with the same expected-score formula as ranked games.
+    const mine=ratingStats(state,player,game.control,poolFor(game)).rating;
+    const other=ratingStats(state,color==='w'?game.black:game.white,game.control,poolFor(game)).rating;
+    const k=mine>=2400?16:20, score=draw?.5:won?1:0;
+    const gain=Math.round(k*(score-1/(1+10**((other-mine)/400))));
+    change={before:mine,after:Math.max(100,mine+gain)};
+    estimated=true;
+  }
+  const delta=change?change.after-change.before:null;
   const rating=change?change.after:ratingStats(state,player,game.control,poolFor(game)).rating;
   const shown=Math.round(rating);
   const pct=Math.max(4,Math.min(100,shown/3000*100));
   const col=/^#[0-9a-f]{6}$/i.test(player.color)?player.color:'#754bec';
   const end=draw?'<span class="over-end draw" title="Draw">&#189;</span>':won?'<span class="over-end flag" title="Winner">&#127937;</span>':'<span class="over-end skull" title="Defeated">&#128128;</span>';
   const why=draw?'Drew by '+reason.toLowerCase():won?'Won by '+reason.toLowerCase():'Lost by '+reason.toLowerCase();
-  const none=game.rated===false?'Exhibition':player.fixed?'Fixed':'\u2014';
+  const none=player.fixed?'Fixed':'\u2014';
   return '<div class="over-card'+(won?' winner':'')+'" style="--pc:'+col+'">'+
     '<div class="over-top">'+avatar(player,'big')+'<div class="over-who"><strong>'+esc(player.name)+'</strong><span>'+esc(why)+'</span></div>'+
     '<b class="over-tier">'+esc(tier(shown))+'</b></div>'+
     '<div class="over-track" style="--w:'+pct.toFixed(1)+'%;--d:'+(index*.25)+'s"><i class="over-bar"></i>'+end+'</div>'+
-    '<div class="over-nums"><span>'+fmt(shown)+' Elo'+(player.fixed?' \u00b7 Fixed':'')+'</span>'+
+    '<div class="over-nums"><span>'+fmt(shown)+' Elo'+(player.fixed?' \u00b7 Fixed':estimated?' \u00b7 est.':'')+'</span>'+
     (delta===null?'<b class="elo-change none">'+none+'</b>':'<b class="elo-change '+(delta>0?'up':delta<0?'down':'none')+'">'+(delta>0?'+':delta<0?'\u2212':'\u00b1')+Math.abs(delta)+'</b>')+'</div></div>';
 }
 // Small end cards for the live boards slide in at the lower corners and vanish after 5-8 seconds.
@@ -774,9 +784,32 @@ function newMatch(isPlay) {
   modal(isPlay?'Start a chess match':'New AI match',
     '<form data-form="match" data-page="'+page+'"><div class="form-row"><label>'+(isPlay?'White':'Player 1')+'<select name="white">'+playerOptions(players,isPlay?'local':bots[0]?.id)+'</select></label>'+
     '<label>'+(isPlay?'Black':'Player 2')+'<select name="black">'+playerOptions(players,isPlay?bots[0]?.id:bots[1]?.id)+'</select></label></div>'+
+    '<div class="pick-previews"><div data-pick="white"></div><div data-pick="black"></div></div>'+
     '<div class="form-row"><label>Time control<select name="control">'+controlOptions('rapid')+'</select></label><label class="check-row"><input name="rated" type="checkbox" '+(isPlay?'':'checked')+'> Ranked match</label></div>'+
     '<label>Starting position <span class="small muted">Optional FEN</span><input name="fen" spellcheck="false" placeholder="Standard starting position"></label>'+
     (!state.live.result && state.live.moves.length && state.live.id!=='arena-demo'?'<p class="note">Starting a match replaces the unfinished board.</p>':'')+cancelFooter('Start match')+'</form>');
+  const form=dialog.querySelector('form[data-form=match]');
+  if (form) updatePicks(form);
+}
+function pickCard(player) {
+  if (!player) return '';
+  const stats=ratingStats(state,player,null,null);
+  const col=/^#[0-9a-f]{6}$/i.test(player.color)?player.color:'#754bec';
+  const attrs=player.attrs||attributesForStyle(player.style);
+  const meters=styleMeters(player.style).map(({key,label,value})=>{
+    const v=Math.round(attrs[key]??value);
+    return '<div class="pick-stat"><span>'+esc(label)+'</span><i><b style="width:'+v+'%"></b></i><em>'+v+'</em></div>';
+  }).join('');
+  const rating=Math.round(stats.rating);
+  return '<div class="pick-card" style="--pc:'+col+'"><div class="pick-art">'+avatar(player,'big')+'</div><div class="pick-info"><strong>'+esc(player.name)+'</strong>'+
+    '<span class="pick-style">'+esc(player.style||'Balanced')+' \u00b7 '+esc(tier(rating))+' \u00b7 '+fmt(rating)+' Elo</span>'+
+    '<span class="pick-record">'+stats.wins+'W \u2013 '+stats.losses+'L \u2013 '+stats.draws+'D \u00b7 '+stats.games+' games</span>'+meters+'</div></div>';
+}
+function updatePicks(form) {
+  for (const side of ['white','black']) {
+    const slot=form.querySelector('[data-pick="'+side+'"]');
+    if (slot) slot.innerHTML=pickCard(playerById(form[side].value));
+  }
 }
 function randomColor() {return colors[Math.floor(Math.random()*colors.length)];}
 function updatePreview(form) {
@@ -1058,6 +1091,7 @@ document.addEventListener('input',event=>{
 });
 document.addEventListener('change',async event=>{
   const target=event.target;
+  if (target.matches('form[data-form=match] select[name=white], form[data-form=match] select[name=black]')) updatePicks(target.form);
   if (target.matches('form[data-form=match] input[name=rated]')) {
     const form=target.form, players=matchPlayers(target.checked), bots=players.filter(player=>player.type==='bot');
     const pick=(select,fallback)=>{
@@ -1065,7 +1099,7 @@ document.addEventListener('change',async event=>{
       const match=players.find(player=>player.id.replace(/-ranked$/,'')===old)||players.find(player=>player.id===fallback);
       select.innerHTML=playerOptions(players,match?.id);
     };
-    pick(form.white,bots[0]?.id); pick(form.black,bots[1]?.id);
+    pick(form.white,bots[0]?.id); pick(form.black,bots[1]?.id); updatePicks(form);
   }
   if (target.matches('select[data-filter]')) {ui[target.dataset.filter]=target.value;render();}
   if (target.matches('select[data-setting]')) {state[target.dataset.setting]=target.dataset.setting==='speed'?Number(target.value):target.value;save();render();}

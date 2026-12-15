@@ -367,3 +367,16 @@ dialog.game-over .dialog-head .icon-btn{position:absolute;right:10px;top:12px;ba
 .corner-card .over-card .avatar.big{width:30px;height:30px}.corner-card .over-tier{font-size:16px;padding:1px 7px}
 .corner-card .over-track{height:18px;margin:7px 0 3px}.corner-card .over-nums .elo-change{font-size:16px}.corner-card .over-end{font-size:14px}
 @keyframes corner-in{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+
+.pick-previews{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 8px}
+.pick-card{display:flex;gap:10px;align-items:center;padding:10px;border-radius:12px;background:var(--soft);border:2px solid var(--pc);min-width:0}
+.pick-art{flex:none;animation:pick-float 2.6s ease-in-out infinite}
+.pick-art .avatar.big{width:58px;height:58px;outline:3px solid var(--pc);box-shadow:0 0 18px 4px color-mix(in srgb,var(--pc) 70%,transparent);animation:pick-glow 2.6s ease-in-out infinite}
+.pick-info{display:grid;gap:3px;min-width:0;flex:1}.pick-info strong{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick-style{font-size:11px;font-weight:700;color:var(--pc)}.pick-record{font-size:11px;color:var(--muted)}
+.pick-stat{display:grid;grid-template-columns:62px 1fr 24px;gap:5px;align-items:center;font-size:10px;color:var(--muted)}
+.pick-stat i{height:5px;border-radius:9px;background:var(--line);overflow:hidden}.pick-stat b{display:block;height:100%;background:var(--pc)}.pick-stat em{font-style:normal;text-align:right}
+@keyframes pick-float{50%{transform:translateY(-5px)}}
+@keyframes pick-glow{50%{box-shadow:0 0 26px 8px color-mix(in srgb,var(--pc) 85%,transparent)}}
+@media (max-width:560px){.pick-previews{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.pick-art,.pick-art .avatar.big{animation:none}}
