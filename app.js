@@ -1012,7 +1012,7 @@ function eventModal() {
   modal('Create tournament','<form data-form="event"><label>Tournament name<input name="name" maxlength="65" required placeholder="Arena Championship"></label>'+
     '<div class="form-row"><label>Format<select name="format"><option>Round robin</option><option>Double round robin</option></select></label>'+
     '<label>Time control<select name="control">'+controlOptions('classical')+'</select></label></div><fieldset><legend>Competitors</legend>'+
-    available.map(player=>'<label class="check-row"><input type="checkbox" name="bots" value="'+player.id+'" checked> '+flag(player.country)+' '+esc(player.name)+'</label>').join('')+'</fieldset>'+
+    available.filter(player=>!player.id.startsWith('evil-jordan')).map(player=>'<label class="check-row"><input type="checkbox" name="bots" value="'+player.id+'" checked> '+flag(player.country)+' '+esc(player.name)+'</label>').join('')+'</fieldset>'+
     '<label class="check-row"><input type="checkbox" name="rated" checked> Ranked tournament</label>'+cancelFooter('Create tournament')+'</form>');
 }
 function download(name,data,type) {
@@ -1254,7 +1254,7 @@ const formActions = {
     beginJob('Simulation queue',pairs,data.get('control'),data.has('rated'));
   },
   event(form,data) {
-    const selected=data.getAll('bots');
+    const selected=data.getAll('bots').filter(id=>!id.startsWith('evil-jordan'));
     const name=data.get('name').trim();
     if (selected.length<2||!name) throw Error('Enter a name and select at least two competitors.');
     if (selected.length>24) throw Error('Choose up to 24 competitors.');

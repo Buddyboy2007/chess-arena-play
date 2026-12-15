@@ -14,7 +14,7 @@ const RANKED = starterPlayers.filter(p => p.id.endsWith('-ranked') && !p.engine)
 const defs = [
   {id:'ranked-cup', name:'Ranked Cup', pool:RANKED},
   {id:'melee-invitational', name:'Melee Invitational', pool:MELEE},
-].map(d => ({...d, pool:d.pool.filter(id => roster[id])}));
+].map(d => ({...d, pool:d.pool.filter(id => roster[id] && !id.startsWith('evil-jordan'))})); // Evil Jordan is too strong for any tournament
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
