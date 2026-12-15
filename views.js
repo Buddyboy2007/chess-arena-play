@@ -1,7 +1,7 @@
-import {styleMeters} from './playstyles.js?v=styles-1';
+import {styleMeters} from './playstyles.js?v=styles-2';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js?v=elo-2';
+import {Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js?v=elo-3';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
@@ -218,7 +218,7 @@ export function watchRoomView(matches, active, palette) {
   if (!current) return '<h2>Live AI matches</h2><p>Preparing matches…</p>';
   const position=shownGame(current,{});
   const records=matches.records||{};
-  const recordText=id=>{const r=records[id];return r?' · '+r.wins+'W '+r.draws+'D '+r.losses+'L live':'';};
+  const recordText=id=>{const r=records[id];return r?' · '+r.wins+'W '+r.losses+'L '+r.draws+'D live':'';};
   const playerLine=(player,side)=>'<div class="watch-player">'+avatar(player)+'<div><strong>'+esc(player.name)+' '+flag(player.country)+'</strong><p>'+side+' · '+fmt(matches.ratings?.[player.id]?.elo ?? player.start)+' Elo · Ranked'+recordText(player.id)+'</p></div></div>';
   return '<div class="watch-heading"><h2>Live AI matches</h2><p>Three games play around the clock, whether or not anyone is watching.</p></div>'+
     '<div class="watch-tabs" role="tablist" aria-label="Live matches">'+buttons+'</div>'+
@@ -272,7 +272,7 @@ export function profilePage(state,player) {
       (player.public?'This character is visible to other players.':'Publish this character so other players can see and use it.')+'</p>'+
       btn(player.public?'unpublish-player':'publish-player',player.public?'Remove from community':'Publish character',player.public?null:'upload','soft','data-id="'+esc(player.id)+'"')+'</section>':'')+
     '<section class="card section-card"><div class="profile-line">'+avatar(player,'big')+'<div><h2>'+esc(player.nickname || player.name)+'</h2><p>'+esc(player.bio || player.style)+'</p></div>'+pill(tier(stat.rating),'violet')+'</div>'+
-    '<div class="stat-set"><div>Rapid Elo<strong>'+fmt(stat.rating)+'</strong></div><div>Peak Rapid Elo<strong>'+fmt(stat.peak)+'</strong></div><div>Rapid wins<strong>'+stat.wins+'</strong></div><div>Rapid games<strong>'+stat.games+'</strong></div></div><p class="note">'+(player.fixed?'Fixed Elo · ':player.rankedOf?'Ranked · ':stat.rated<10?'Provisional rating · ':'')+stat.draws+' draws · '+stat.losses+' losses in this pool'+(player.type==='bot'?' · Configuration v'+player.version:'')+'</p></section>'+
+    '<div class="stat-set"><div>Rapid Elo<strong>'+fmt(stat.rating)+'</strong></div><div>Peak Rapid Elo<strong>'+fmt(stat.peak)+'</strong></div><div>Rapid wins<strong>'+stat.wins+'</strong></div><div>Rapid games<strong>'+stat.games+'</strong></div></div><p class="note">'+(player.fixed?'Fixed Elo · ':player.rankedOf?'Ranked · ':stat.rated<10?'Provisional rating · ':'')+stat.losses+' losses · '+stat.draws+' draws in this pool'+(player.type==='bot'?' · Configuration v'+player.version:'')+'</p></section>'+
     '<section class="card section-card"><h2>Rapid rating history</h2>'+ratingGraph([player.start,...stat.progress],'rating-chart','Rapid rating changes')+'</section>'+
     '<section class="card section-card"><h2>Recent matches</h2>'+(recent.length?historyRows(recent):empty('archive','No games yet','Completed matches for this player will appear here.'))+'</section>';
 }
@@ -312,7 +312,7 @@ export function rankingsPage(state,ui) {
     '<select data-filter="sort" aria-label="Sort rankings">'+[['rating','Current Elo'],['peak','Peak Elo'],['games','Most games'],['wins','Most wins']].map(a=>option(...a,ui.sort)).join('')+'</select></div>';
   return pageHead('Rankings','Compare local competitors across rating pools and time controls.')+actions+
     (rows.length?table(rows.map(({player,stat},index)=>'<tr><td>'+fmt(index+1)+'</td><td><a class="table-player" href="#players/'+esc(player.id)+'">'+avatar(player,'tiny')+esc(player.name)+'</a></td>'+
-      '<td>'+flag(player.country)+' '+esc(countryName(player.country))+'</td><td><strong>'+fmt(stat.rating)+'</strong>'+(player.fixed?' <span class="small muted" title="Fixed Elo">Fixed</span>':player.rankedOf?' <span class="small muted" title="Ranked: moves with rated matches">Ranked</span>':stat.rated<10?' <span class="small muted" title="Provisional rating">P</span>':'')+(player.public?' <span class="small muted">Community</span>':'')+'</td><td>'+pill(tier(stat.rating),'violet')+'</td><td>'+stat.wins+'–'+stat.draws+'–'+stat.losses+'</td></tr>'),['Rank','Player','Country','Elo','Tier','W–D–L']):empty('search','No matching competitors','Choose different filters or clear the search.'));
+      '<td>'+flag(player.country)+' '+esc(countryName(player.country))+'</td><td><strong>'+fmt(stat.rating)+'</strong>'+(player.fixed?' <span class="small muted" title="Fixed Elo">Fixed</span>':player.rankedOf?' <span class="small muted" title="Ranked: moves with rated matches">Ranked</span>':stat.rated<10?' <span class="small muted" title="Provisional rating">P</span>':'')+(player.public?' <span class="small muted">Community</span>':'')+'</td><td>'+pill(tier(stat.rating),'violet')+'</td><td>'+stat.wins+'–'+stat.losses+'–'+stat.draws+'</td></tr>'),['Rank','Player','Country','Elo','Tier','W–L–D']):empty('search','No matching competitors','Choose different filters or clear the search.'));
 }
 export function countriesPage(state,ui,code) {
   if (code) {

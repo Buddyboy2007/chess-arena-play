@@ -1,13 +1,13 @@
 import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
-  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite } from './core.js?v=elo-2';
+  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite } from './core.js?v=elo-3';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js?v=live-3';
-import { newGame } from './core.js?v=elo-2';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js?v=live-4';
+import { newGame } from './core.js?v=elo-3';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-3';
 import {createWatchRoom} from './watch.js?v=live-3';
-import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-1';
+import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-2';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js';
 
 const root = document.querySelector('#shell');
@@ -49,6 +49,8 @@ function restoreState() {
           if (base) {player.portrait=base.portrait; player.color=base.color;}
         }
         saved.players.unshift(...added);
+        for (const player of saved.players) if (player.type==='bot') player.attrs=attributesForStyle(player.style);
+        for (const seat of [saved.live?.white,saved.live?.black]) if (seat?.type==='bot') seat.attrs=attributesForStyle(seat.style);
         if (saved.live.id==='arena-demo' && saved.live.white.id!=='lancero') saved.live=initialState().live;
         return saved;
       }
@@ -239,6 +241,7 @@ async function publishProfile(element,publish) {
 }
 
 function modal(title,body) {
+  dialog.classList.remove('game-over');
   dialog.innerHTML='<div class="dialog-head"><h2 id="dialog-title">'+esc(title)+'</h2>'+iconBtn('close-dialog','Close','x')+'</div>'+body;
   if (!dialog.open) dialog.showModal();
 }
@@ -291,6 +294,21 @@ function finish(result, reason, move = null) {
   }
   toast(result+' · '+reason);
   if (state.job?.running) timer=setTimeout(advanceJob,650);
+  else if (viewingMatch()) setTimeout(()=>gameOver(game),700);
+}
+function gameOver(game) {
+  if (state.live!==game || dialog.open) return;
+  const score=game.result==='1/2-1/2'?'Draw':game.result==='1-0'?game.white.name+' won':game.black.name+' won';
+  const row=(player,color)=>{
+    const change=game.changes?.[player.id];
+    const delta=change?change.after-change.before:null;
+    const won=game.result===(color==='w'?'1-0':'0-1');
+    return '<div class="over-player'+(won?' winner':'')+'">'+avatar(player,'big')+'<div><strong>'+esc(player.name)+'</strong><span>'+(color==='w'?'White':'Black')+'</span></div>'+
+      (delta===null?'<b class="elo-change none">'+(player.fixed?'Fixed':'—')+'</b>':'<b class="elo-change '+(delta>0?'up':delta<0?'down':'none')+'">'+(delta>0?'+':'')+delta+'</b>')+'</div>';
+  };
+  modal(score,'<p class="over-reason">by '+esc(game.reason.toLowerCase())+' · '+(game.rated?'Rated':'Casual')+'</p><div class="over-players">'+row(game.white,'w')+row(game.black,'b')+'</div>'+
+    '<div class="form-actions over-actions">'+btn('close-dialog','Review')+btn('rematch','Rematch',null,'primary')+btn('new-play','New match')+'</div>');
+  dialog.classList.add('game-over');
 }
 function afterMove(input, elapsed = 0, before = Date.now()) {
   if (state.live.result) return;
@@ -749,6 +767,13 @@ const actions = {
   },
   'draw-yes':()=>{dialog.close();finish('1/2-1/2','Draw by agreement');},
   'draw-claim':()=>{if (claimable(rules)) finish('1/2-1/2','Draw claimed');},
+  'rematch':()=>{
+    const old=state.live;
+    const white=playerById(old.black.id),black=playerById(old.white.id);
+    if (!white||!black) return;
+    dialog.close();
+    swapGame(newGame(white,black,{control:old.control,rated:old.rated}),true,route==='arena'?'arena':'play');
+  },
   'new-play':()=>newMatch(true),
   'new-match':()=>newMatch(false),
   'go-create':()=>go('create'),

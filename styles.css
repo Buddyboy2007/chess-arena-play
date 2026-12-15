@@ -300,3 +300,19 @@ dialog{border-radius:10px;border:0}
 .replay .run-replay{background:#81b64c;color:#fff}
 .eval-rail{background:#403d39}
 .stat-set>div{background:var(--soft)}
+
+dialog.game-over{width:min(430px,calc(100% - 28px));text-align:center;padding:0;overflow:hidden}
+dialog.game-over .dialog-head{margin:0;padding:18px 20px;background:#211f1c;color:#fff;justify-content:center;position:relative}
+dialog.game-over .dialog-head h2{font-size:26px;font-weight:800}
+dialog.game-over .dialog-head .icon-btn{position:absolute;right:10px;top:12px;background:#34312d;color:#fff}
+.over-reason{color:var(--muted);padding:12px 20px 4px;font-weight:600;text-transform:capitalize}
+.over-players{display:grid;gap:8px;padding:10px 20px}
+.over-player{display:flex;align-items:center;gap:12px;background:var(--soft);padding:10px 12px;border-radius:8px;text-align:left}
+.over-player.winner{box-shadow:inset 4px 0 0 #81b64c}
+.over-player>div{flex:1}.over-player strong{display:block;font-size:16px}.over-player span{color:var(--muted);font-size:12px}
+.over-player .avatar.big{width:46px;height:46px;border-radius:4px}
+.elo-change{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}.elo-change.up{color:#81b64c}.elo-change.down{color:#e5534b}.elo-change.none{color:var(--faint);font-size:13px}
+.over-actions{padding:6px 20px 20px;justify-content:center;flex-wrap:wrap}
+.over-actions .button.primary{order:-1;flex:1 1 100%}
+:root[data-theme="light"] .button.primary,:root[data-theme="dark"] .button.primary{background:#81b64c;color:#fff}
+:root[data-theme="light"] .button.primary:hover:not(:disabled),:root[data-theme="dark"] .button.primary:hover:not(:disabled){background:#95c75f}
