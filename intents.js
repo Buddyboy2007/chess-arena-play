@@ -1,4 +1,4 @@
-import {Chess} from './core.js?v=elo-11';
+import {Chess} from './core.js?v=elo-12';
 // Plain-language read of what each side is doing: setup, advancement, defence, goal, idea and way (style).
 const value={p:1,n:3,b:3,r:5,q:9,k:0};
 const names={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};

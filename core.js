@@ -212,12 +212,15 @@ export const starterPlayers = [
   {id:'local',name:'Local Player',country:'XX',color:colors[10],start:1200,type:'human',style:'Human',version:1},
   {id:'guest',name:'Guest Player',country:'XX',color:colors[11],start:1200,type:'human',style:'Human',version:1},
 ];
+// Portraits and colours are the same on every device (website and app): assigned by a stable hash of the id, not at random.
+const stableHash = text => { let h = 2166136261; for (const ch of String(text)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; };
 export function withRandomFrames(players) {
-  const hues = [...colors];
-  const portraits = Array.from({length:portraitCount},(_,id)=>id);
-  const draw = array=>array.splice(Math.floor(Math.random()*array.length),1)[0];
-  const framed = players.map(player=>({...structuredClone(player),color:player.rankedOf?player.color:draw(hues)||player.color,
-    portrait:player.fixed?draw(portraits):undefined}));
+  const fixed = players.filter(player=>player.fixed).sort((a,b)=>stableHash(a.id)-stableHash(b.id)||a.id.localeCompare(b.id));
+  const hued = players.filter(player=>!player.rankedOf).sort((a,b)=>stableHash('c'+a.id)-stableHash('c'+b.id)||a.id.localeCompare(b.id));
+  const portraitOf = new Map(fixed.slice(0,portraitCount).map((player,index)=>[player.id,index]));
+  const colorOf = new Map(hued.map((player,index)=>[player.id,colors[index%colors.length]]));
+  const framed = players.map(player=>({...structuredClone(player),color:colorOf.get(player.id)||player.color,
+    portrait:portraitOf.has(player.id)?portraitOf.get(player.id):undefined}));
   for (const player of framed) {
     const base = player.rankedOf && framed.find(entry=>entry.id===player.rankedOf);
     if (base) {player.portrait=base.portrait; player.color=base.color;}

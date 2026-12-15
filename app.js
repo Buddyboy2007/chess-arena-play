@@ -1,9 +1,9 @@
 import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
-  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, tier, poolFor} from './core.js?v=elo-11';
+  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, tier, poolFor} from './core.js?v=elo-12';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
   shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-38';
-import { newGame } from './core.js?v=elo-11';
+import { newGame } from './core.js?v=elo-12';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-5';
 import {createWatchRoom} from './watch.js?v=live-14';
@@ -67,6 +67,9 @@ function restoreState() {
           if (base) {player.portrait=base.portrait; player.color=base.color;}
         }
         saved.players.unshift(...added);
+        // Starter characters always wear the same portrait and colour on every device.
+        const canon=new Map(withRandomFrames(starterPlayers).map(player=>[player.id,player]));
+        for (const player of saved.players) { const frame=canon.get(player.id); if (frame) {player.portrait=frame.portrait; player.color=frame.color;} }
         // Characters named after a known engine (e.g. "Stockfish 19") are AIs: fixed, CPU-marked, no Ranked twin.
         const engineWords=new Set(starterPlayers.filter(p=>p.engine&&!p.melee).map(p=>p.name.toLowerCase().split(/[\s-]/)[0]));
         for (const player of saved.players) if (player.type==='bot' && !player.rankedOf && !player.engine && engineWords.has(player.name.toLowerCase().split(/[\s-]/)[0])) {player.engine=true; player.fixed=true;}
