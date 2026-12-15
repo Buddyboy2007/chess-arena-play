@@ -2,7 +2,7 @@ import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initia
   terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, tier, poolFor} from './core.js?v=elo-8';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-30';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-31';
 import { newGame } from './core.js?v=elo-8';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-3';
@@ -872,11 +872,21 @@ function simulationDialog() {
     '<fieldset><legend>Select bots</legend>'+bots.map(player=>'<label class="check-row"><input type="checkbox" name="bots" value="'+esc(player.id)+'" checked> '+flag(player.country)+' '+esc(player.name)+'</label>').join('')+'</fieldset>'+
     '<label class="check-row"><input type="checkbox" name="rated" checked> Ranked games</label>'+cancelFooter('Run queue')+'</form>');
 }
+let jobWait=0;
 function advanceJob() {
   const job=state.job;
   if (!job?.running) return;
   const pair=job.pairs[job.index];
   if (!pair) {job.running=false;save();return;}
+  // Never cut off a match that is being played: the queue waits for the board to be free.
+  const busy=!state.live.result && state.live.turnStarted!==null && state.live.moves.length>0 && pair.gameId!==state.live.id;
+  clearTimeout(jobWait);
+  if (busy) {
+    if (!job.waitingToast) {job.waitingToast=true;toast('Queued \u2014 starts when the current match ends');}
+    jobWait=setTimeout(advanceJob,2000);
+    return;
+  }
+  job.waitingToast=false;
   if (pair.gameId===state.live.id && !state.live.result) {
     if (state.live.turnStarted===null) state.live.turnStarted=Date.now();
     save();
@@ -891,7 +901,7 @@ function advanceJob() {
   swapGame(game,true);
 }
 function beginJob(name, pairs, control, rated, event='') {
-  stopPending();
+  if (state.live.result || state.live.turnStarted===null || !state.live.moves.length) stopPending();
   state.job={name,pairs:pairs.map(pair=>({...pair,gameId:null})),index:0,control,rated,event,running:true};
   advanceJob();
   go(event?'tournaments/'+event:'arena');

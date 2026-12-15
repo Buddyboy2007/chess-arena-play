@@ -1,4 +1,5 @@
 import {styleMeters,attributesForStyle} from './playstyles.js?v=styles-2';
+import {sideIntents} from './intents.js?v=intent-1';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
 import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js?v=elo-8';
@@ -153,6 +154,16 @@ function moveRows(game, ply) {
 export function ratingGraph(points, id, label) {
   return '<canvas class="graph" id="'+id+'" data-points="'+esc(JSON.stringify(points))+'" role="img" aria-label="'+esc(label)+'"></canvas>';
 }
+function intentCard(game, display) {
+  if (!game.moves.length && !game.result) return '';
+  const read = sideIntents(game,display.ply);
+  const side = (color,player) => {
+    const col = /^#[0-9a-f]{6}$/i.test(player.color) ? player.color : '#754bec';
+    return '<div class="intent-side" style="--pc:'+col+'"><h3><i></i>'+esc(player.name)+'<small>'+(color==='w'?'White':'Black')+' \u00b7 '+esc(player.style||'Balanced')+' way</small></h3>'+
+      Object.entries(read[color]).map(([label,text])=>'<p><b>'+label+'</b>'+esc(text)+'</p>').join('')+'</div>';
+  };
+  return '<section class="card intent-card"><div class="panel-title"><h2>'+symbol('swords')+' What they\u2019re doing</h2></div><div class="intent-grid">'+side('w',game.white)+side('b',game.black)+'</div></section>';
+}
 function matchDetails(game, ui, display, currentBoard, readOnly) {
   const {ply,score} = display;
   const [opening,eco] = openingFor(game,ply);
@@ -232,7 +243,7 @@ export function matchPage(state, ui, game, rules, page) {
     '<div class="board-foot"><span>'+(game.result ? esc(game.reason) : (rules.turn()==='w'?'White':'Black')+' to move')+(ui.ply!==null&&display.ply<game.moves.length?' · Replay':'')+'</span><div>'+
     iconBtn('board-sound',state.boardSound===false?'Unmute board sounds':'Mute board sounds',state.boardSound===false?'volume-x':'volume-2','aria-pressed="'+(state.boardSound!==false)+'"')+
     iconBtn('flip','Flip board','shuffle')+iconBtn('palette','Change board colors','sliders-horizontal')+iconBtn('fullscreen',ui.zoom?'Exit enlarged board':'Enlarge board',ui.zoom?'x':'expand')+'</div></div></section>'+
-    '<div class="side-stack">'+matchDetails(game,ui,display,rules,readOnly)+(readOnly?'':state.job?.running?simulationCard(state):miniRank(state,game.control))+'</div></div>'+
+    '<div class="side-stack">'+matchDetails(game,ui,display,rules,readOnly)+intentCard(game,display)+(readOnly?'':state.job?.running?simulationCard(state):miniRank(state,game.control))+'</div></div>'+
     (page==='arena'?'<section id="watch-room" class="card section-card watch-room" aria-label="Live AI matches"></section>':'')+
     (readOnly?'':'<div class="dashboard-row">'+jump('Simulation queue','Run a series of AI matches','zap','simulate')+jump('Create a player','Design an AI personality','wand-sparkles','go-create')+jump('Match history','Replay completed games','archive','go-history')+'</div>');
 }
