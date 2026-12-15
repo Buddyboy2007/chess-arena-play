@@ -444,3 +444,6 @@ dialog.game-over{position:fixed;inset:50% 16px auto auto;margin:0;transform:tran
 dialog.game-over::backdrop{background:transparent}
 .archive-tabs{display:flex;flex-wrap:wrap;gap:8px}
 .match-history-list{max-height:420px;overflow:auto}
+.diff-tag{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#3a3633;color:#ddd;white-space:nowrap}
+.diff-tag.won{background:#2e7d32;color:#fff}.diff-tag.lost{background:#c62828;color:#fff}.diff-tag.drawn{background:#6b6761;color:#fff}
+.result-line.won{box-shadow:inset 4px 0 0 #43a047}.result-line.lost{box-shadow:inset 4px 0 0 #e53935}

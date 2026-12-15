@@ -3,7 +3,7 @@ import {imageSrc} from './images.js?v=img-2';
 import {sideIntents} from './intents.js?v=intent-1';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf, ARCHIVE_TABS, archiveCategory} from './core.js?v=cat-1-s-a-x-t-e-h';
+import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf, ARCHIVE_TABS, archiveCategory, matchDiff} from './core.js?v=cat-1-s-a-x-t-e-h-d';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
@@ -338,7 +338,7 @@ export function profilePage(state,player) {
     '<div class="elo-pair">'+eloBox('Fixed Elo',fixedStat,fixedPlayer)+eloBox(rankedEloLocked(rankedPlayer)?'Ranked Elo (Locked)':'Ranked Elo',rankedStat,rankedPlayer)+'</div>'+
     '<div class="stat-set"><div>Rapid wins<strong>'+stat.wins+'</strong></div><div>Rapid losses<strong>'+stat.losses+'</strong></div><div>Rapid draws<strong>'+stat.draws+'</strong></div><div>Rapid games<strong>'+stat.games+'</strong></div></div><p class="note">'+(player.fixed?'Viewing the Fixed version · ':player.rankedOf?'Viewing the Ranked version · ':stat.rated<10?'Provisional rating · ':'')+'W–L–D in this pool'+(player.type==='bot'?' · Configuration v'+player.version:'')+'</p></section>'+
     (rankedStat?'<section class="card section-card"><h2>Ranked rating history</h2>'+ratingGraph([rankedPlayer.start,...rankedStat.progress],'rating-chart','Ranked rating changes')+'</section>':'')+
-    '<section class="card section-card"><h2>Match History</h2>'+(recent.length?'<div class="match-history-list">'+historyRows(recent)+'</div>':empty('archive','No games yet','Completed matches for this player will appear here.'))+'</section>';
+    '<section class="card section-card"><h2>Match History</h2>'+(recent.length?'<div class="match-history-list">'+historyRows(recent,mine)+'</div>':empty('archive','No games yet','Completed matches for this player will appear here.'))+'</section>';
 }
 export function creatorForm(player = null) {
   const fields = player || {name:'',nickname:'',country:'XX',start:1200,style:'Balanced',bio:'',color:'#754bec',attrs:{}};
@@ -393,9 +393,22 @@ export function countriesPage(state,ui,code) {
     '<div class="filters"><input data-filter="countrySearch" type="search" placeholder="Search represented countries" aria-label="Search countries" value="'+esc(ui.countrySearch)+'"></div><div class="grid-cards">'+
     codes.map(code=>'<a class="card person-card" href="#countries/'+code+'"><div class="player-bar"><span class="avatar big" style="--avatar:#7463a8;font-size:28px">'+flag(code)+'</span><div><h3>'+esc(countryName(code))+'</h3><p class="note">'+state.players.filter(player=>player.country===code).length+' competitors</p></div></div></a>').join('')+'</div>';
 }
-function historyRows(games) {
-  return games.map(game=>'<div class="result-line"><a class="table-player" href="#history/'+esc(game.id)+'">'+avatar(game.white,'tiny')+' '+esc(game.white.name)+' vs. '+esc(game.black.name)+'</a>'+pill(game.result,'violet')+
-    '<span class="small muted">'+esc(game.reason)+'</span><span class="small muted">'+esc(game.date.slice(0,10))+'</span></div>').join('');
+// Won matches are green, lost ones red (from the viewed character's side); lists with no viewpoint stay neutral.
+function resultTag(game, mine) {
+  const diff = matchDiff(game);
+  let side = '';
+  if (mine && diff.winner) side = mine.has(game[diff.winner === 'w' ? 'white' : 'black'].id) ? ' won' : ' lost';
+  else if (mine) side = ' drawn';
+  const text = diff.winner ? diff.label+' ('+diff.lost+' lost)' : 'Draw';
+  return '<span class="diff-tag'+side+'" title="'+esc(game.result)+' · winner lost '+diff.lost+' piece'+(diff.lost===1?'':'s')+'">'+esc(game.result)+' · '+esc(text)+'</span>';
+}
+function historyRows(games, mine = null) {
+  return games.map(game=>{
+    const diff = matchDiff(game);
+    const cls = mine && diff.winner ? (mine.has(game[diff.winner==='w'?'white':'black'].id)?' won':' lost') : '';
+    return '<div class="result-line'+cls+'"><a class="table-player" href="#history/'+esc(game.id)+'">'+avatar(game.white,'tiny')+' '+esc(game.white.name)+' vs. '+esc(game.black.name)+'</a>'+resultTag(game,mine)+
+    '<span class="small muted">'+esc(game.reason)+'</span><span class="small muted">'+esc(game.date.slice(0,10))+'</span></div>';
+  }).join('');
 }
 export function historyPage(state, ui) {
   const query = ui.historySearch.trim().toLowerCase();
@@ -414,7 +427,7 @@ export function archivePage(state, ui, tab = 'all', extra = []) {
   const line = ({game, cat}) => {
     const event = game.event ? (state.events.find(item => item.id === game.event) || (game.tournamentName ? {name: game.tournamentName} : null)) : null;
     return '<div class="result-line"><a class="table-player" href="#history/'+esc(game.id)+'">'+avatar(game.white,'tiny')+' '+esc(game.white.name)+' vs. '+avatar(game.black,'tiny')+' '+esc(game.black.name)+'</a>'+
-      pill(game.result,'violet')+'<span class="small muted">'+esc(names[cat])+(event?' \u00b7 '+esc(event.name):'')+'</span>'+
+      resultTag(game,null)+'<span class="small muted">'+esc(names[cat])+(event?' \u00b7 '+esc(event.name):'')+'</span>'+
       '<span class="small muted">'+esc(game.reason)+'</span><span class="small muted">'+esc(game.date.slice(0,10))+'</span></div>';
   };
   return pageHead('Archive','Every finished fight, sorted by who fought. Open any one to play it back.')+
