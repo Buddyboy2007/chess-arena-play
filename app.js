@@ -2,7 +2,7 @@ import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initia
   terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats} from './core.js?v=elo-7';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-25';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-26';
 import { newGame } from './core.js?v=elo-7';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-3';
@@ -20,6 +20,7 @@ const getRoute = () => location.hash.slice(1).split('?')[0] || 'arena';
 const allowedPages = ['arena','play','home','players','create','rankings','countries','tournaments','history','settings'];
 let route = getRoute();
 let state;
+const SPEEDUP=3;
 let autoMain=localStorage.getItem('chess-arena-auto')!=='off';
 let pending = 0;
 let timer = 0;
@@ -246,7 +247,7 @@ setInterval(()=>{
 // Clock of the side to move runs down between moves.
 setInterval(()=>{
   const el=root.querySelector('.follow-clock.ticking');
-  if (el) el.textContent=clockText(Math.max(0,+el.dataset.base-(Date.now()-followChanged)));
+  if (el) el.textContent=clockText(Math.max(0,+el.dataset.base-(Date.now()-followChanged)*(followSlot==='live'&&autoMain?SPEEDUP:1)));
 },250);
 function renderWatchRoom() {
   // The three live boards repaint at most once every 5 seconds.
@@ -513,7 +514,12 @@ function aiResponse({token,move,error}) {
   const play=()=>{
     if (token!==pending || state.live.result || activeSeat().type!=='bot' || state.live.turnStarted===null) return;
     const now=Date.now();
-    afterMove({from:move.from,to:move.to,promotion:move.promotion},now-requestStarted,now);
+    // Auto speed-up: a move lands every 5–10 s, but the clock is charged the longer "real" thinking time.
+    const sped=autoMain && state.live.white.type==='bot' && state.live.black.type==='bot';
+    const real=sped?Math.round((now-requestStarted)*SPEEDUP):now-requestStarted;
+    const mover=rules.turn();
+    afterMove({from:move.from,to:move.to,promotion:move.promotion},real,now);
+    if (sped && state.live.clocks[mover]!==null && state.live.clocks[mover]!==undefined) state.live.clocks[mover]=Math.max(1000,state.live.clocks[mover]-(real-(now-requestStarted)));
     if (!state.live.result && claimable(rules) && activeSeat().type==='bot' && state.live.turnStarted!==null)
       finish('1/2-1/2','Draw claimed by '+activeSeat().name);
   };
@@ -523,6 +529,7 @@ function aiResponse({token,move,error}) {
 // Simulated thinking time: scales with the time control, is quick in the opening and varies move to move.
 function thinkTime() {
   const game=state.live;
+  if (autoMain && game.white.type==='bot' && game.black.type==='bot') return Math.round(5000+Math.random()*5000);
   if (state.job?.running) return 0;
   if (followSlot==='live') return Math.round(1000+Math.pow(Math.random(),1.4)*9000);
   const factor=state.speed>=650?1:state.speed>=260?.35:0;
