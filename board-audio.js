@@ -88,3 +88,4 @@ export function playBoardSound(event) {
     if (event === 'castle') tap(when+.044, .15, 1450);
   }
 }
+globalThis.chessAudio={state:()=>context?.state||'none',sample:()=>context?.sampleRate};

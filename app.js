@@ -5,7 +5,7 @@ import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, contr
   shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-31';
 import { newGame } from './core.js?v=elo-8';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
-import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-4';
+import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-5';
 import {createWatchRoom} from './watch.js?v=live-13';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-2';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js?v=rank-1';
@@ -15,6 +15,20 @@ const dialog = document.querySelector('#dialog');
 const toastEl = document.querySelector('#toast');
 const storageKey = 'chess-arena-v1';
 const playerById = id => state.players.find(player=>player.id===id);
+// Junk characters (names like 1111111…) and their Ranked twins are hidden everywhere and dropped from any live match.
+const isJunk = player => /^\s*1{6,}/.test(player.name||'');
+function hideJunk() {
+  let hit=false;
+  for (const player of state.players) if (isJunk(player) && !player.archived) {player.archived=true;hit=true;}
+  const live=state.live;
+  if (live && !live.result && (isJunk(live.white)||isJunk(live.black)||state.players.some(p=>p.archived&&(p.id===live.white.id||p.id===live.black.id)&&isJunk(p)))) {
+    stopPending();
+    live.result='1/2-1/2';live.reason='Removed';
+    state.job=null;hit=true;
+    setTimeout(keepRunning,300);
+  }
+  if (hit) save();
+}
 const visiblePlayers = () => state.players.filter(player=>!player.archived);
 const getRoute = () => location.hash.slice(1).split('?')[0] || 'arena';
 const allowedPages = ['arena','play','home','players','create','rankings','countries','tournaments','history','settings'];
@@ -296,6 +310,7 @@ function refreshCommunity() {
     for (const player of state.players) {
       if (player.sharedOnly && !seen.has(player.id)) player.archived=true;
     }
+    hideJunk();
     save();
     if (/^(players|rankings|countries)(?:\/|$)/.test(route)) render();
   }).catch(()=>{}).finally(()=>{loadingCommunity=null;});
@@ -946,6 +961,7 @@ setInterval(()=>{
 // Locked fixed-match roster: the 26 Melee characters as they stand today. New or other fixed characters are never picked.
 const FIXED_ROSTER=['melee-fox','melee-falco','melee-marth','melee-sheik','melee-jigglypuff','melee-peach','melee-captainfalcon','melee-iceclimbers','melee-drmario','melee-pikachu','melee-samus','melee-ganondorf','melee-luigi','melee-mario','melee-younglink','melee-link','melee-donkeykong','melee-yoshi','melee-zelda','melee-roy','melee-gameandwatch','melee-ness','melee-bowser','melee-kirby','melee-pichu','melee-mewtwo'];
 function keepRunning() {
+  hideJunk();
   ensureStanding();
   if (route==='play') return;
   if (state.job?.running || (state.job && state.job.index<state.job.pairs.length && state.job.event && !state.events.some(e=>e.id===state.job.event))) return;
@@ -1306,6 +1322,7 @@ window.addEventListener('focus',refreshCommunity);
 setInterval(()=>{if (!document.hidden) refreshCommunity();},30000);
 if (!state.live.result && state.live.turnStarted!==null) {tick();scheduleAI();}
 else if (state.job?.running) advanceJob();
+hideJunk();
 setTimeout(keepRunning,2500);
 setInterval(()=>{if (!document.hidden) keepRunning();},15000);
 
