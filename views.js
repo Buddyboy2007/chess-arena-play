@@ -163,11 +163,11 @@ function matchDetails(game, ui, display, currentBoard, readOnly) {
       '<div class="match-actions">'+btn('suggest','Find a candidate move','target','soft')+'</div><p id="suggestion" class="note" aria-live="polite">'+esc(ui.suggestion || '')+'</p>';
   }
   if (ui.tab==='Details') tabBody =
-    '<dl class="detail-list"><div><dt>Time control</dt><dd>'+presets[game.control][0]+'</dd></div><div><dt>Rating</dt><dd>'+(game.white.fixed&&game.black.fixed?'Fixed Elo':game.rated?'Rated · local':'Casual')+'</dd></div>'+
+    '<dl class="detail-list"><div><dt>Time control</dt><dd>'+presets[game.control][0]+'</dd></div><div><dt>Rating</dt><dd>'+(game.white.fixed&&game.black.fixed?'Fixed Elo':game.rated?'Ranked · local':'Casual')+'</dd></div>'+
     '<div><dt>White configuration</dt><dd>'+esc(game.white.type==='bot'?game.white.style+' · v'+game.white.version:'Human')+'</dd></div>'+
     '<div><dt>Black configuration</dt><dd>'+esc(game.black.type==='bot'?game.black.style+' · v'+game.black.version:'Human')+'</dd></div></dl>'+
     '<div class="match-actions">'+btn('pgn','Download PGN','download','soft')+btn('fen','Copy FEN',null)+'</div>';
-  return '<section class="card"><div class="panel-title"><h2>'+symbol('list')+' Match room</h2>'+pill(readOnly?'Replay':game.white.fixed&&game.black.fixed?'Fixed Elo':game.rated?'Rated match':'Casual match','violet')+'</div>'+
+  return '<section class="card"><div class="panel-title"><h2>'+symbol('list')+' Match room</h2>'+pill(readOnly?'Replay':game.white.fixed&&game.black.fixed?'Fixed Elo':game.rated?'Ranked match':'Casual match','violet')+'</div>'+
     '<div class="tabs" role="tablist" aria-label="Match information">'+tabs.map(tab=>'<button type="button" role="tab" aria-selected="'+(ui.tab===tab)+'" aria-controls="match-tabpanel" data-action="tab" data-tab="'+tab+'">'+tab+'</button>').join('')+'</div>'+
     '<div class="match-panel"><div role="tabpanel" id="match-tabpanel">'+tabBody+'</div>'+moveQuality+
     '<div class="replay">'+iconBtn('first','Starting position','skip-back',ply?'':'disabled')+iconBtn('back','Previous move','chevron-left',ply?'':'disabled')+
@@ -256,7 +256,7 @@ export function homePage(state) {
 }
 export function playersPage(state, ui) {
   const q = ui.playerSearch.trim().toLowerCase();
-  const players = state.players.filter(player=>!player.archived&&[player.name,countryName(player.country),player.style].join(' ').toLowerCase().includes(q));
+  const players = state.players.filter(player=>!player.archived&&!player.rankedOf&&[player.name,countryName(player.country),player.style].join(' ').toLowerCase().includes(q));
   return pageHead('Players','Browse your competitors and characters shared by the community.',btn('go-create','Create player','plus','primary'))+
     '<div class="filters"><input data-filter="playerSearch" type="search" aria-label="Search players" placeholder="Search name, country or style" value="'+esc(ui.playerSearch)+'"></div>'+
     (players.length?'<div class="grid-cards">'+players.map(player=>{
@@ -266,8 +266,8 @@ export function playersPage(state, ui) {
 }
 export function profilePage(state,player) {
   const stat = ratingStats(state,player,'rapid',player.type==='bot'?'bot-bot':'human-human');
-  const fixedPlayer=player.fixed?player:player.rankedOf?state.players.find(entry=>entry.id===player.rankedOf):null;
-  const rankedPlayer=player.rankedOf?player:player.fixed?state.players.find(entry=>entry.rankedOf===player.id):(player.type==='human'?player:null);
+  const fixedPlayer=player.rankedOf?state.players.find(entry=>entry.id===player.rankedOf):player.fixed?player:null;
+  const rankedPlayer=player.rankedOf?player:player.type==='human'?player:state.players.find(entry=>entry.rankedOf===player.id);
   const statOf=entry=>entry?ratingStats(state,entry,'rapid',entry.type==='bot'?'bot-bot':'human-human'):null;
   const fixedStat=statOf(fixedPlayer), rankedStat=statOf(rankedPlayer);
   const eloBox=(label,s,p)=>s?'<div class="elo-box'+(p.id===player.id?' current':'')+'"><span>'+label+'</span><strong>'+fmt(s.rating)+'</strong>'+pill(tier(s.rating),'violet')+'<small>Peak '+fmt(s.peak)+'</small></div>':'';

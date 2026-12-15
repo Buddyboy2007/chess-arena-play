@@ -2,13 +2,13 @@ import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initia
   terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite } from './core.js?v=elo-3';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js?v=live-7';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js?v=live-8';
 import { newGame } from './core.js?v=elo-3';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-3';
 import {createWatchRoom} from './watch.js?v=live-7';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-2';
-import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js';
+import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js?v=rank-1';
 
 const root = document.querySelector('#shell');
 const dialog = document.querySelector('#dialog');
@@ -49,7 +49,12 @@ function restoreState() {
           if (base) {player.portrait=base.portrait; player.color=base.color;}
         }
         saved.players.unshift(...added);
-        for (const player of saved.players) if (player.type==='bot') player.attrs=attributesForStyle(player.style);
+        for (const player of [...saved.players]) {
+          if (player.type!=='bot') continue;
+          player.attrs=attributesForStyle(player.style);
+          if (!player.rankedOf && !player.sharedOnly && !saved.players.some(entry=>entry.id===player.id+'-ranked'))
+            saved.players.push({...structuredClone(player),id:player.id+'-ranked',name:player.name+' (Ranked)',rankedOf:player.id,fixed:false,public:false,publishKey:undefined,version:1});
+        }
         for (const seat of [saved.live?.white,saved.live?.black]) if (seat?.type==='bot') seat.attrs=attributesForStyle(seat.style);
         if (saved.live.id==='arena-demo' && saved.live.white.id!=='lancero') saved.live=initialState().live;
         return saved;
@@ -314,7 +319,7 @@ function gameOver(game) {
     return '<div class="over-player'+(won?' winner':'')+'">'+avatar(player,'big')+'<div><strong>'+esc(player.name)+'</strong><span>'+(color==='w'?'White':'Black')+'</span></div>'+
       (delta===null?'<b class="elo-change none">'+(player.fixed?'Fixed':'—')+'</b>':'<b class="elo-change '+(delta>0?'up':delta<0?'down':'none')+'">'+(delta>0?'+':'')+delta+'</b>')+'</div>';
   };
-  modal(score,'<p class="over-reason">by '+esc(game.reason.toLowerCase())+' · '+(game.rated?'Rated':'Casual')+'</p><div class="over-players">'+row(game.white,'w')+row(game.black,'b')+'</div>'+
+  modal(score,'<p class="over-reason">by '+esc(game.reason.toLowerCase())+' · '+(game.rated?'Ranked':'Casual')+'</p><div class="over-players">'+row(game.white,'w')+row(game.black,'b')+'</div>'+
     '<div class="form-actions over-actions">'+btn('close-dialog','Review')+btn('rematch','Rematch',null,'primary')+btn('new-play','New match')+'</div>');
   dialog.classList.add('game-over');
 }
@@ -646,14 +651,23 @@ function swapGame(game, start, page) {
   if (!page) render();
 }
 const cancelFooter = (submit) => '<p class="form-error" role="alert"></p><div class="form-actions">'+btn('close-dialog','Cancel')+'<button class="button primary" type="submit">'+esc(submit)+'</button></div>';
+// Ranked matches list the Ranked versions of characters; unranked ones list the Fixed versions.
+const matchPlayers = ranked => visiblePlayers().filter(player=>ranked?!player.fixed:!player.rankedOf);
+function syncRankedTwin(base) {
+  const id=base.id+'-ranked';
+  const old=state.players.find(player=>player.id===id);
+  const twin={...structuredClone(base),id,name:base.name+' (Ranked)',rankedOf:base.id,fixed:false,public:false,publishKey:undefined,sharedOnly:false,archived:base.archived||false,
+    version:old?.version??1};
+  if (old) state.players[state.players.indexOf(old)]=twin; else state.players.push(twin);
+}
 function newMatch(isPlay) {
-  const bots=visiblePlayers().filter(player=>player.type==='bot');
-  const players=visiblePlayers();
+  const players=matchPlayers(!isPlay);
+  const bots=players.filter(player=>player.type==='bot');
   const page=isPlay?'play':'arena';
   modal(isPlay?'Start a chess match':'New AI match',
     '<form data-form="match" data-page="'+page+'"><div class="form-row"><label>'+(isPlay?'White':'Player 1')+'<select name="white">'+playerOptions(players,isPlay?'local':bots[0]?.id)+'</select></label>'+
     '<label>'+(isPlay?'Black':'Player 2')+'<select name="black">'+playerOptions(players,isPlay?bots[0]?.id:bots[1]?.id)+'</select></label></div>'+
-    '<div class="form-row"><label>Time control<select name="control">'+controlOptions('rapid')+'</select></label><label class="check-row"><input name="rated" type="checkbox" '+(isPlay?'':'checked')+'> Rated match</label></div>'+
+    '<div class="form-row"><label>Time control<select name="control">'+controlOptions('rapid')+'</select></label><label class="check-row"><input name="rated" type="checkbox" '+(isPlay?'':'checked')+'> Ranked match</label></div>'+
     '<label>Starting position <span class="small muted">Optional FEN</span><input name="fen" spellcheck="false" placeholder="Standard starting position"></label>'+
     (!state.live.result && state.live.moves.length && state.live.id!=='arena-demo'?'<p class="note">Starting a match replaces the unfinished board.</p>':'')+cancelFooter('Start match')+'</form>');
 }
@@ -705,7 +719,7 @@ function simulationDialog() {
     '<label>Matchmaking<select name="method"><option value="similar">Similar starting Elo</option><option value="random">Random opponents</option></select></label></div>'+
     '<label>Time control<select name="control">'+controlOptions('blitz')+'</select></label>'+
     '<fieldset><legend>Select bots</legend>'+bots.map(player=>'<label class="check-row"><input type="checkbox" name="bots" value="'+esc(player.id)+'" checked> '+flag(player.country)+' '+esc(player.name)+'</label>').join('')+'</fieldset>'+
-    '<label class="check-row"><input type="checkbox" name="rated" checked> Rated games</label>'+cancelFooter('Run queue')+'</form>');
+    '<label class="check-row"><input type="checkbox" name="rated" checked> Ranked games</label>'+cancelFooter('Run queue')+'</form>');
 }
 function advanceJob() {
   const job=state.job;
@@ -737,7 +751,7 @@ function eventModal() {
     '<div class="form-row"><label>Format<select name="format"><option>Round robin</option><option>Double round robin</option></select></label>'+
     '<label>Time control<select name="control">'+controlOptions('blitz')+'</select></label></div><fieldset><legend>Competitors</legend>'+
     available.map(player=>'<label class="check-row"><input type="checkbox" name="bots" value="'+player.id+'" checked> '+flag(player.country)+' '+esc(player.name)+'</label>').join('')+'</fieldset>'+
-    '<label class="check-row"><input type="checkbox" name="rated" checked> Rated tournament</label>'+cancelFooter('Create tournament')+'</form>');
+    '<label class="check-row"><input type="checkbox" name="rated" checked> Ranked tournament</label>'+cancelFooter('Create tournament')+'</form>');
 }
 function download(name,data,type) {
   const url=URL.createObjectURL(new Blob([data],{type}));
@@ -876,6 +890,15 @@ document.addEventListener('input',event=>{
 });
 document.addEventListener('change',async event=>{
   const target=event.target;
+  if (target.matches('form[data-form=match] input[name=rated]')) {
+    const form=target.form, players=matchPlayers(target.checked), bots=players.filter(player=>player.type==='bot');
+    const pick=(select,fallback)=>{
+      const old=select.value.replace(/-ranked$/,'');
+      const match=players.find(player=>player.id.replace(/-ranked$/,'')===old)||players.find(player=>player.id===fallback);
+      select.innerHTML=playerOptions(players,match?.id);
+    };
+    pick(form.white,bots[0]?.id); pick(form.black,bots[1]?.id);
+  }
   if (target.matches('select[data-filter]')) {ui[target.dataset.filter]=target.value;render();}
   if (target.matches('select[data-setting]')) {state[target.dataset.setting]=target.dataset.setting==='speed'?Number(target.value):target.value;save();render();}
   if (target.matches('select[name=style]') && target.form?.dataset.form==='player') {
@@ -913,7 +936,7 @@ const formActions = {
     const white=playerById(data.get('white')),black=playerById(data.get('black'));
     if (!white||!black||white.id===black.id) throw Error('Select two different competitors.');
     const fen=data.get('fen').trim()||DEFAULT_POSITION;
-    if (fen!==DEFAULT_POSITION&&data.has('rated')) throw Error('Uncheck Rated match to play from a custom FEN.');
+    if (fen!==DEFAULT_POSITION&&data.has('rated')) throw Error('Uncheck Ranked match to play from a custom FEN.');
     const game=newGame(white,black,{control:data.get('control'),rated:data.has('rated'),fen});
     if (state.job) state.job.running=false;
     dialog.close();
@@ -935,10 +958,11 @@ const formActions = {
     const attrs=type==='bot'?attributesForStyle(style):null;
     const changed=existing && (existing.style!==style||JSON.stringify(existing.attrs)!==JSON.stringify(attrs));
     const id=existing?.id||uid();
-    const player={id,name,public:existing?.public||false,publishKey:existing?.publishKey,country:data.get('country'),color:data.get('color'),fixed:existing?.fixed||false,portrait:data.has('removeImage')?undefined:existing?.portrait,bio:data.get('bio').trim(),nickname:data.get('nickname').trim(),
+    const player={id,name,public:existing?.public||false,publishKey:existing?.publishKey,country:data.get('country'),color:data.get('color'),fixed:existing?(existing.fixed||false):type==='bot',portrait:data.has('removeImage')?undefined:existing?.portrait,bio:data.get('bio').trim(),nickname:data.get('nickname').trim(),
       start,image,type,style,attrs,version:existing?existing.version+Number(!!changed):1};
     if (existing) state.players[state.players.indexOf(existing)]=player;
     else state.players.push(player);
+    if (type==='bot') syncRankedTwin(player);
     save();
     if (dialog.open) dialog.close();
     go('players/'+id);
