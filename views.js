@@ -1,7 +1,7 @@
 import {styleMeters} from './playstyles.js?v=styles-2';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {engineBios, engineOrigins, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js?v=elo-6';
+import {engineBios, engineOrigins, engineLogos, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js?v=elo-7';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
@@ -31,14 +31,14 @@ function engineLogo(player) {
   return 'data:image/svg+xml;utf8,'+encodeURIComponent(svg);
 }
 const engineInitials = name => { const words=name.replace(/[^A-Za-z0-9 ]/g,'').trim().split(/\s+/); return (words.length>1?words.map(w=>w[0]).join(''):name.slice(0,2)).slice(0,3); };
-const logoIds = new Set('stockfish leela alphazero komodo houdini rybka deepblue torch plentychess pawnocchio coda integral cinder obsidian alexandria hobbes stormphrax viridithas astra berserk dragon tarnished halogen maia1900 maia1500 maia1100'.split(' '));
+const logoIds = new Set(engineLogos);
 export function avatar(player, classes = '') {
   const color = /^#[0-9a-f]{6}$/i.test(player.color) ? player.color : '#754bec';
   const image = /^data:image\/(?:png|webp|jpeg);base64,[a-z0-9+/=]+$/i.test(player.image || '') ? player.image : '';
   const portrait = portraitInfo(player.portrait);
   const provided = portrait ? '<span class="art" style="background-image:url(\''+asset(portrait.path)+'\');background-size:'+portrait.sizing+';background-position:'+portrait.position+'"></span>' : esc(initials(player.name));
-  if (player.engine && !image) return '<span class="avatar cpu '+classes+'" aria-hidden="true" style="--avatar:'+color+'"><img src="'+(logoIds.has(player.id)?asset('ai/'+player.id+'.png'):engineLogo(player))+'" alt="" onerror="this.onerror=null;this.src=this.dataset.f" data-f="'+engineLogo(player)+'"><i class="cpu-mark">CPU</i></span>';
-  return '<span class="avatar '+(player.engine?'cpu ':'')+classes+'" aria-hidden="true" style="--avatar:'+color+'">'+(image ? '<img src="'+image+'" alt="">' : provided)+(player.engine?'<i class="cpu-mark">CPU</i>':'')+'</span>';
+  if (player.engine && !image) return '<span class="avatar cpu '+classes+'" aria-hidden="true" style="--avatar:'+color+'"><img src="'+(logoIds.has(player.id)?asset('ai/'+player.id+'.png'):engineLogo(player))+'" alt="" onerror="this.onerror=null;this.src=this.dataset.f" data-f="'+engineLogo(player)+'"><i class="cpu-mark">'+(player.llm?'LLM':'CPU')+'</i></span>';
+  return '<span class="avatar '+(player.engine?'cpu ':'')+classes+'" aria-hidden="true" style="--avatar:'+color+'">'+(image ? '<img src="'+image+'" alt="">' : provided)+(player.engine?'<i class="cpu-mark">'+(player.llm?'LLM':'CPU')+'</i>':'')+'</span>';
 }
 export const option = (value,label,selected) => '<option value="'+esc(value)+'"'+(value === selected?' selected':'')+'>'+esc(label)+'</option>';
 export const controlOptions = selected => Object.entries(presets).map(([id,[name,sec,inc]])=>option(id,name+(sec === null ? '' : ' · '+(sec>=60?sec/60+'m':sec+'s')+(inc?' + '+inc+'s':'')),selected)).join('');
@@ -122,7 +122,7 @@ function seatBar(state, game, color, board, bottom = false) {
   const time = turn ? remaining(game,color) : game.clocks[color];
   return '<div class="player-bar '+(bottom?'bottom':'')+'">'+avatar(player)+'<div class="player-copy"><strong>'+
     '<span class="name">'+esc(player.name)+'</span><span class="flag" title="'+esc(countryName(player.country))+'">'+flag(player.country)+'</span></strong>'+
-    '<div class="player-meta">'+(player.engine?'AI · CPU':player.type==='bot'?'Chess Bot':'Human')+' <span aria-hidden="true">·</span> '+fmt(rating)+' Elo'+(player.fixed?' · Fixed':player.rankedOf?' · Ranked':'')+'</div></div>'+
+    '<div class="player-meta">'+(player.engine?(player.llm?'AI · LLM':'AI · CPU'):player.type==='bot'?'Chess Bot':'Human')+' <span aria-hidden="true">·</span> '+fmt(rating)+' Elo'+(player.fixed?' · Fixed':player.rankedOf?' · Ranked':'')+'</div></div>'+
     '<time data-clock="'+color+'" class="clock '+(turn?'active ':'')+(time!==null&&time<15000?'low':'')+'">'+clockText(time)+'</time></div>';
 }
 function gradeTag(grade, compact = false) {
