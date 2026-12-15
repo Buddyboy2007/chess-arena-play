@@ -316,6 +316,8 @@ const lockedRankedRatings = new Map([
 export const rankedEloLocked = player => lockedRankedRatings.has(player?.id);
 export const rankedEloOverride = player => lockedRankedRatings.get(player?.id) ?? undefined;
 
+const rankedRatingResets = new Map([['greenimp-ranked',{elo:781,revision:1}]]);
+
 // Preserve the rating displayed for games recorded under the previous floor rule.
 const usesHistoricRatingFloor = player => /magnus|cristobal|rodrigo/i.test(player.name);
 export function ratingStats(state, player, control, pool) {
@@ -323,7 +325,12 @@ export function ratingStats(state, player, control, pool) {
   const matching = games.filter(game => (!control || game.control === control) && (!pool || poolFor(game) === pool));
   const matchingRated = player.fixed ? [] : matching.filter(game => game.changes?.[player.id]);
   const live = player.rankedOf ? state.liveRatings?.[player.id] : null;
-  const progress = matchingRated.map(game => game.changes[player.id].after);
+  const changes=matchingRated.map(game=>game.changes[player.id]);
+  const reset=rankedRatingResets.get(player.id);
+  const progress=reset
+    ? [...changes.filter(change=>change.ratingRevision!==reset.revision).map(change=>change.after),
+      reset.elo,...changes.filter(change=>change.ratingRevision===reset.revision).map(change=>change.after)]
+    : changes.map(change=>change.after);
   const wins = matching.filter(game => scoreOf(game.result, game.white.id === player.id ? 'w' : 'b') === 1).length;
   const draws = matching.filter(game => game.result === '1/2-1/2').length;
   // The shared 24/7 record (from the repository's live-matches.json) counts toward the ranked twins everywhere.
@@ -332,7 +339,7 @@ export function ratingStats(state, player, control, pool) {
   const rating=rankedEloOverride(player) ?? (usesHistoricRatingFloor(player)
     ? Math.max(player.start,live?.elo ?? 0,...progress)
     : progress.at(-1) ?? live?.elo ?? player.start);
-  return {games:matching.length+extra.g,wins:wins+extra.w,draws:draws+extra.d,losses:matching.length-wins-draws+extra.l,rated:progress.length,
+  return {games:matching.length+extra.g,wins:wins+extra.w,draws:draws+extra.d,losses:matching.length-wins-draws+extra.l,rated:matchingRated.length,
     rating,peak:Math.max(rating,player.start,live?.peak ?? 0,live?.elo ?? 0,...progress),progress};
 }
 export function recordGame(state, game, result, reason, now = Date.now()) {
@@ -354,6 +361,10 @@ export function recordGame(state, game, result, reason, now = Date.now()) {
     };
     for (const player of [game.white,game.black]) {
       if (player.fixed || rankedEloLocked(player)) delete game.changes[player.id];
+      else {
+        const reset=rankedRatingResets.get(player.id);
+        if (reset) game.changes[player.id].ratingRevision=reset.revision;
+      }
     }
   }
   state.games.push(structuredClone(game));
