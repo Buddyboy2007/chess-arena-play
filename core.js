@@ -311,6 +311,7 @@ const lockedRankedIds = new Set([
   '14ac9a3c-080f-4037-b4bf-6153104f3595-ranked', // Cristóbal Henríquez Villagra
   '14c68bf5-0579-4766-9ea9-bbc8c7c57bdf-ranked', // The Magnus Carlson
   '3b7a887a-1a36-4e8d-992d-2a7fd768948c-ranked', // Rodrigo Vásquez Schroeder
+  'dbe6e214-1049-464f-9bee-7a568c35e1fa-ranked', // Daniel Dardha
 ]);
 export const rankedEloLocked = player => lockedRankedIds.has(player?.id);
 
