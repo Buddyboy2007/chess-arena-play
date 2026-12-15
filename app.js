@@ -19,7 +19,15 @@ const storageKey = 'chess-arena-v1';
 const playerById = id => state.players.find(player=>player.id===id);
 // Junk characters (names like 1111111…) and their Ranked twins are hidden everywhere and dropped from any live match.
 const isJunk = player => /^\s*1{6,}/.test(player.name||'');
+// Community characters play as themselves: they never get a separate "(Ranked)" copy.
+function dropCommunityTwins() {
+  const community=new Set(state.players.filter(p=>!p.rankedOf&&(p.sharedOnly||p.public||p.publishKey)).map(p=>p.id));
+  const before=state.players.length;
+  state.players=state.players.filter(p=>!(p.rankedOf&&community.has(p.rankedOf)));
+  return state.players.length!==before;
+}
 function hideJunk() {
+  dropCommunityTwins();
   let hit=false;
   for (const player of state.players) if (isJunk(player) && !player.archived) {player.archived=true;hit=true;}
   const live=state.live;
@@ -80,7 +88,7 @@ function restoreState() {
           if (player.type!=='bot') continue;
           if (!player.engine) player.attrs=attributesForStyle(player.style);
           if (player.engine) continue;
-          if (!player.rankedOf && !player.sharedOnly && !saved.players.some(entry=>entry.id===player.id+'-ranked'))
+          if (!player.rankedOf && !player.sharedOnly && !player.public && !player.publishKey && !saved.players.some(entry=>entry.id===player.id+'-ranked'))
             saved.players.push({...structuredClone(player),id:player.id+'-ranked',name:player.name+' (Ranked)',rankedOf:player.id,fixed:false,public:false,publishKey:undefined,version:1});
         }
         for (const seat of [saved.live?.white,saved.live?.black]) if (seat?.type==='bot' && !seat.engine) seat.attrs=attributesForStyle(seat.style);
@@ -1242,7 +1250,7 @@ const formActions = {
       start,image,type,style,attrs,version:existing?existing.version+Number(!!changed):1};
     if (existing) state.players[state.players.indexOf(existing)]=player;
     else state.players.push(player);
-    if (type==='bot' && !engine) syncRankedTwin(player);
+    if (type==='bot' && !engine && !player.sharedOnly && !player.public && !player.publishKey) syncRankedTwin(player);
     save();
     if (dialog.open) dialog.close();
     go('players/'+id);
