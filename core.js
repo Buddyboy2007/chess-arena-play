@@ -547,3 +547,111 @@ export function matchDiff(game) {
   const label = lost <= 1 ? 'No-Diff' : lost <= 4 ? 'Low-Diff' : lost <= 8 ? 'Mid-Diff' : lost <= 12 ? 'High-Diff' : 'Extreme-Diff';
   return {label, lost, winner};
 }
+
+// ---- Scouting report: a long-form profile written from the character's style, Elo and every game on record. ----
+const STYLE_VOICE = {
+  Balanced:'does not lean on any one weapon; it reads the position and picks the plan that fits, which makes it hard to prepare against and easy to underestimate',
+  Aggressive:'wants the initiative at all costs, pushing pawns at the king, trading calm for threats and trusting that pressure forces errors before its own king is tested',
+  Defensive:'builds a fortress first and asks questions later, absorbing pressure, trading off attackers and waiting for an overextended opponent to hand over the game',
+  Tactical:'lives for combinations: it keeps pieces active and loose positions open, hunting forks, pins and discovered attacks the moment they appear',
+  Positional:'plays the long game, improving its worst piece, fixing pawn structure and squeezing space until the opponent runs out of useful moves',
+  Counterattacker:'invites the first blow, then hits back where the opponent has left holes; it is happiest when the other side thinks it is winning',
+  'Gambit specialist':'throws material away for time and open lines on purpose, accepting a worse count of pieces for a ferocious initiative',
+  'Endgame specialist':'steers every game toward the final phase, where its king activity and technique grind out half-points others would give up',
+  Unorthodox:'avoids book lines and standard ideas, producing odd structures and unfamiliar piece placements that drag opponents out of their preparation',
+  'Blitz specialist':'plays fast and trusts instinct, prioritising momentum and clock pressure over perfect accuracy',
+  'Classical specialist':'is at its best when it can think deeply: patient, precise and very rarely beaten by a single mistake',
+  Adaptive:'adjusts to the opponent mid-game, switching between attack and control depending on what the position and the rival allow',
+};
+function band(n, low, mid, high) { return n >= 80 ? high : n >= 62 ? mid : low; }
+export function scoutReport(state, player) {
+  const ids = new Set([player.id, player.rankedOf, player.type === 'bot' ? player.id + '-ranked' : null].filter(Boolean));
+  const games = state.games.filter(g => ids.has(g.white.id) || ids.has(g.black.id));
+  const attrs = player.attrs || attributesForStyle(player.style);
+  const style = player.style || 'Balanced';
+  const stat = ratingStats(state, player, null, null);
+  const elo = Math.round(stat.rating), tr = tier(elo);
+  const out = [];
+  const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+  const top = Object.entries(attrs).sort((a, b) => b[1] - a[1]);
+  const strengths = top.slice(0, 3).map(([k, v]) => attributes[k].toLowerCase() + ' (' + Math.round(v) + ')');
+  const weak = top.slice(-2).map(([k, v]) => attributes[k].toLowerCase() + ' (' + Math.round(v) + ')');
+  out.push(['Playing identity',
+    player.name + ' is a ' + style.toLowerCase() + ' ' + (player.engine ? (player.llm ? 'language-model' : 'engine') : 'player') + ' rated ' + elo + ' Elo (' + tr + ' tier, peak ' + Math.round(stat.peak) + '). It ' + (STYLE_VOICE[style] || STYLE_VOICE.Balanced) + '. '
+    + 'Its profile is built on ' + strengths.join(', ') + '; the soft spots are ' + weak.join(' and ') + '. '
+    + (elo >= 2400 ? 'At this level a single inaccuracy is usually fatal, so games are decided by who calculates deeper.' : elo >= 1800 ? 'It is strong enough to punish ordinary mistakes but still beatable by a well-prepared opponent.' : elo >= 1200 ? 'It plays recognisable chess and finds tactics, but leaves pieces loose often enough that games swing late.' : 'It is still learning the basics, so hanging pieces and missed threats decide most of its games.')]);
+  if (!games.length) { out.push(['Match record', 'No completed games on record yet. This profile is built from style and rating alone; it will fill in with openings, habits and rivalries as matches are played.']); return out; }
+  const rows = games.map(g => {
+    const color = ids.has(g.white.id) ? 'w' : 'b';
+    const s = color === 'w' ? g.result === '1-0' ? 1 : g.result === '0-1' ? 0 : .5 : g.result === '0-1' ? 1 : g.result === '1-0' ? 0 : .5;
+    const own = (g.moves || []).filter(m => m.color === color), their = (g.moves || []).filter(m => m.color !== color);
+    return {g, color, s, own, their, opp: color === 'w' ? g.black : g.white, plies: (g.moves || []).length};
+  });
+  const w = rows.filter(r => r.s === 1), l = rows.filter(r => r.s === 0), d = rows.filter(r => r.s === .5);
+  const avgLen = Math.round(rows.reduce((t, r) => t + r.plies, 0) / rows.length / 2);
+  const wins = (arr, f) => arr.filter(f).length;
+  const mates = wins(w, r => /mate/i.test(r.g.reason)), time = wins(w, r => /time/i.test(r.g.reason)), resign = wins(w, r => /resign/i.test(r.g.reason));
+  const lostMate = wins(l, r => /mate/i.test(r.g.reason)), lostTime = wins(l, r => /time/i.test(r.g.reason));
+  let streak = 0, best = 0, cur = 0;
+  for (const r of rows) { cur = r.s === 1 ? cur + 1 : 0; best = Math.max(best, cur); }
+  streak = cur;
+  out.push(['Record and results',
+    'Across ' + rows.length + ' recorded game' + (rows.length === 1 ? '' : 's') + (rows.length < 5 ? ' (a small sample, so treat this as early impressions)' : '') + ' it has ' + w.length + ' wins, ' + l.length + ' losses and ' + d.length + ' draws (' + pct(w.length, rows.length) + '% wins, ' + pct(d.length, rows.length) + '% draws). '
+    + (w.length ? mates + ' of its wins ended in checkmate' + (time ? ', ' + time + ' on the clock' : '') + (resign ? ', ' + resign + ' by resignation' : '') + '. ' : '')
+    + (l.length ? 'Its losses came ' + lostMate + ' by checkmate' + (lostTime ? ' and ' + lostTime + ' on time' : '') + '. ' : 'It has not lost a recorded game. ')
+    + 'Games last ' + avgLen + ' moves on average. Longest winning run: ' + best + (streak ? '; currently on a ' + streak + '-game streak.' : '.')]);
+  const asW = rows.filter(r => r.color === 'w'), asB = rows.filter(r => r.color === 'b');
+  const sc = a => a.reduce((t, r) => t + r.s, 0), wr = a => pct(sc(a), a.length);
+  out.push(['With each colour',
+    'As White it scores ' + wr(asW) + '% over ' + asW.length + ' games; as Black ' + wr(asB) + '% over ' + asB.length + '. '
+    + (asW.length > 2 && asB.length > 2 ? (Math.abs(wr(asW) - wr(asB)) < 8 ? 'The gap is small: it is comfortable defending or attacking.' : wr(asW) > wr(asB) ? 'It converts the first-move advantage well but is less sure when it has to equalise.' : 'It is unusually dangerous with Black, happier reacting than leading.') : 'Too few games to say which side it prefers.')]);
+  // Habits from the moves themselves.
+  const caps = rows.reduce((t, r) => t + r.own.filter(m => m.captured).length, 0), lost = rows.reduce((t, r) => t + r.their.filter(m => m.captured).length, 0);
+  const total = rows.reduce((t, r) => t + r.own.length, 0) || 1;
+  const castled = rows.filter(r => r.own.some(m => /^O-O/.test(m.san))).length;
+  const early = rows.filter(r => r.own.slice(0, 8).some(m => /^Q/.test(m.san))).length;
+  const checks = rows.reduce((t, r) => t + r.own.filter(m => /[+#]/.test(m.san)).length, 0);
+  const promos = rows.reduce((t, r) => t + r.own.filter(m => m.promotion).length, 0);
+  const pawnMoves = rows.reduce((t, r) => t + r.own.filter(m => /^[a-h]/.test(m.san)).length, 0);
+  const ownDiffs = w.map(r => r.their.filter(m => m.captured).length);
+  const avgLossInWins = ownDiffs.length ? (ownDiffs.reduce((a, b) => a + b, 0) / ownDiffs.length).toFixed(1) : null;
+  out.push(['How it actually plays',
+    'It captures on ' + pct(caps, total) + '% of its moves and gives checks on ' + pct(checks, total) + '%; ' + pct(pawnMoves, total) + '% of its moves are pawn moves. '
+    + (pct(caps, total) > 24 ? 'That is a trade-happy, tactical rhythm: it likes to simplify by force. ' : pct(caps, total) < 14 ? 'That is a slow, manoeuvring rhythm: tension is kept on the board for a long time. ' : 'That is a middle-of-the-road rhythm of trades and build-up. ')
+    + (pct(checks, total) > 9 ? 'It checks a lot, a mark of a king-hunter. ' : '')
+    + 'It castles in ' + pct(castled, rows.length) + '% of games' + (rows.length >= 3 && pct(castled, rows.length) < 50 ? ', so its king is often left in the centre' : '') + ', and brings the queen out in the first eight moves in ' + pct(early, rows.length) + '%. '
+    + (promos ? 'It has promoted ' + promos + ' pawn' + (promos === 1 ? '' : 's') + ', so it knows how to push endgames home. ' : '')
+    + (avgLossInWins !== null ? 'In its wins it loses ' + avgLossInWins + ' pieces on average (' + (avgLossInWins < 2 ? 'clean, one-sided victories' : avgLossInWins < 5 ? 'a normal amount of trading' : 'bloody wins where it survives by a thread') + '). ' : '')
+    + 'Pieces taken per game: ' + (caps / rows.length).toFixed(1) + ' won, ' + (lost / rows.length).toFixed(1) + ' lost.']);
+  // Openings by first move choices.
+  const first = (arr, color) => { const m = new Map(); for (const r of arr.filter(x => x.color === color)) { const k = r.own.slice(0, color === 'w' ? 2 : 2).map(x => x.san).join(' '); if (k) m.set(k, (m.get(k) || 0) + 1); } return [...m].sort((a, b) => b[1] - a[1]).slice(0, 3); };
+  const ow = first(rows, 'w'), ob = first(rows, 'b');
+  const fmtOpen = list => list.map(([k, n]) => k + ' (' + n + '×)').join(', ');
+  out.push(['Opening habits',
+    (ow.length ? 'With White it most often starts ' + fmtOpen(ow) + '. ' : '') + (ob.length ? 'With Black its favourite first moves are ' + fmtOpen(ob) + '. ' : '')
+    + (asW.length >= 4 && ow[0][1] / asW.length > .6 ? 'It is predictable as White: opponents can prepare for it. ' : asW.length >= 4 && ow.length > 2 ? 'It varies its opening as White, so it is hard to prepare against. ' : '')
+    + 'Opening knowledge rating: ' + Math.round(attrs.opening) + ' – ' + band(attrs.opening, 'it leaves book early and improvises', 'it knows the main lines', 'it plays deep theory') + '.']);
+  // Opponents.
+  const byOpp = new Map();
+  for (const r of rows) { const k = r.opp.name; const e = byOpp.get(k) || {n: 0, s: 0}; e.n++; e.s += r.s; byOpp.set(k, e); }
+  const opps = [...byOpp].filter(([, e]) => e.n >= 2);
+  const nemesis = opps.slice().sort((a, b) => a[1].s / a[1].n - b[1].s / b[1].n || b[1].n - a[1].n)[0];
+  const victim = opps.slice().sort((a, b) => b[1].s / b[1].n - a[1].s / a[1].n || b[1].n - a[1].n)[0];
+  const upset = w.map(r => ({r, d: (r.opp.start || 1200) - (player.start || 1200)})).sort((a, b) => b.d - a.d)[0];
+  out.push(['Rivals and upsets',
+    (nemesis && nemesis[1].s / nemesis[1].n < .5 ? 'Its toughest opponent is ' + nemesis[0] + ': ' + nemesis[1].s + ' points from ' + nemesis[1].n + ' games. ' : 'No opponent has clearly got its number. ')
+    + (victim && victim[0] !== nemesis?.[0] && victim[1].s / victim[1].n > .5 ? 'It has the best record against ' + victim[0] + ' (' + victim[1].s + '/' + victim[1].n + '). ' : '')
+    + (upset && upset.d > 100 ? 'Its biggest upset was beating ' + upset.r.opp.name + ', who started ' + Math.round(upset.d) + ' Elo higher. ' : '')
+    + 'It has met ' + byOpp.size + ' different opponents.']);
+  // Form.
+  const recent = rows.slice(-10), rs = sc(recent) / recent.length;
+  const older = rows.slice(-20, -10);
+  const trend = older.length >= 5 ? (sc(recent) / recent.length - sc(older) / older.length) : 0;
+  const swing = stat.progress.length > 4 ? stat.progress.at(-1) - stat.progress[Math.max(0, stat.progress.length - 11)] : 0;
+  out.push(['Current form',
+    'Over its last ' + recent.length + ' games it scored ' + Math.round(rs * 100) + '%. '
+    + (recent.length < 4 ? 'Too few games to call a trend yet. ' : trend > .15 ? 'That is a clear step up from its previous run, so it is trending upward. ' : trend < -.15 ? 'That is a clear drop from its previous run, so it is in a slump. ' : older.length < 5 ? '' : 'That is in line with its earlier form. ')
+    + (swing ? 'Its rating has moved ' + (swing > 0 ? '+' : '') + Math.round(swing) + ' over those games. ' : '')
+    + 'Consistency ' + Math.round(attrs.consistency) + ' – ' + band(attrs.consistency, 'results are volatile; it can beat anyone or lose to anyone', 'it rarely has a bad day', 'it almost never beats itself') + '.']);
+  return out;
+}

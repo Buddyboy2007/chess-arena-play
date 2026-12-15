@@ -465,3 +465,4 @@ dialog.game-over::backdrop{background:transparent}
 .square-cell.last[class*=" g-"]{box-shadow:none}
 .lt-wrap.lt-single{display:block}
 .lt-extra{display:grid;gap:12px;margin-top:16px}
+.scout h3{margin:14px 0 4px;font-size:15px}.scout p{margin:0;line-height:1.55}

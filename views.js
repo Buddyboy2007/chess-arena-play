@@ -3,7 +3,7 @@ import {imageSrc} from './images.js?v=img-2';
 import {sideIntents} from './intents.js?v=intent-1';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf, ARCHIVE_TABS, archiveCategory, matchDiff} from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r';
+import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf, ARCHIVE_TABS, archiveCategory, matchDiff, scoutReport} from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r-s';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
@@ -339,6 +339,7 @@ export function profilePage(state,player) {
     '<section class="card section-card"><div class="profile-line">'+avatar(player,'big')+'<div><h2>'+esc(player.nickname || player.name)+'</h2><p>'+esc(player.bio || engineBios[player.id] || player.style)+'</p>'+(engineOrigins[player.id]?'<p class="muted"><strong>Origin:</strong> '+esc(engineOrigins[player.id])+'</p>':'')+'</div>'+pill(tier(stat.rating),'violet')+'</div>'+
     '<div class="elo-pair">'+eloBox('Fixed Elo',fixedStat,fixedPlayer)+eloBox(rankedEloLocked(rankedPlayer)?'Ranked Elo (Locked)':'Ranked Elo',rankedStat,rankedPlayer)+'</div>'+
     '<div class="stat-set"><div>Rapid wins<strong>'+stat.wins+'</strong></div><div>Rapid losses<strong>'+stat.losses+'</strong></div><div>Rapid draws<strong>'+stat.draws+'</strong></div><div>Rapid games<strong>'+stat.games+'</strong></div></div><p class="note">'+(player.fixed?'Viewing the Fixed version · ':player.rankedOf?'Viewing the Ranked version · ':stat.rated<10?'Provisional rating · ':'')+'W–L–D in this pool'+(player.type==='bot'?' · Configuration v'+player.version:'')+'</p></section>'+
+    '<section class="card section-card scout"><h2>Scouting report</h2>'+scoutReport(state,player).map(([h,t])=>'<h3>'+esc(h)+'</h3><p>'+esc(t)+'</p>').join('')+'</section>'+
     (rankedStat?'<section class="card section-card"><h2>Ranked rating history</h2>'+ratingGraph([rankedPlayer.start,...rankedStat.progress],'rating-chart','Ranked rating changes')+'</section>':'')+
     '<section class="card section-card"><h2>Match History</h2>'+(recent.length?'<div class="match-history-list">'+historyRows(recent,mine)+'</div>':empty('archive','No games yet','Completed matches for this player will appear here.'))+'</section>';
 }
