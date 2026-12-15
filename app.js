@@ -1,9 +1,9 @@
 import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
-  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, rankedEloLocked, rankedEloOverride, tier, poolFor} from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r-s-u-w-i';
+  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, rankedEloLocked, rankedEloOverride, tier, poolFor} from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r-s-u-w-i-c';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, archivePage, tournamentsPage, settingsPage, rivalPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r-s-u-w-i';
-import { newGame } from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r-s-u-w-i';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, archivePage, tournamentsPage, settingsPage, rivalPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r-s-u-w-i-c';
+import { newGame } from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r-s-u-w-i-c';
 import {starterImages} from './starter-images.js?v=1';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-5';
@@ -61,6 +61,7 @@ const SPEEDUP=3;
 let speedOn=localStorage.getItem('chess-arena-speedrun')==='on';
 const SPEEDRUN=1000;
 const speedrunning=game=>speedOn && game.white.type==='bot' && game.black.type==='bot';
+const autoControl=()=>{const c=localStorage.getItem('chess-arena-control');return c&&presets[c]?c:'unlimited';};
 let autoMain=localStorage.getItem('chess-arena-auto')!=='off';
 const autoModes=['players','ai','both'];
 const autoMode=()=>'both';
@@ -1080,7 +1081,7 @@ function ensureStanding() {
     const ids=def.pool().slice(0,24).map(player=>player.id);
     if (ids.length<2) continue;
     state.events.push({id:uid(),name:def.title+' · Season '+(seasons.length+1),format:'Round robin',players:ids,pairings:roundRobin(ids,false),
-      control:'unlimited',rated:def.rated,standing:def.key});
+      control:autoControl(),rated:def.rated,standing:def.key});
     added=true;
   }
   if (added) save();
@@ -1136,7 +1137,7 @@ function keepRunning() {
     const rival=others[Math.floor(Math.random()*others.length)];
     const [w,b]=Math.random()<.5?[first,rival]:[rival,first];
     stopPending();
-    state.job={name:mode==='ai'?'AI match':'Fixed match',pairs:[{id:uid(),white:w.id,black:b.id,gameId:null}],index:0,control:'unlimited',rated:false,event:'',arena:true,running:true};
+    state.job={name:mode==='ai'?'AI match':'Fixed match',pairs:[{id:uid(),white:w.id,black:b.id,gameId:null}],index:0,control:autoControl(),rated:false,event:'',arena:true,running:true};
     advanceJob();
     render();
     return;
@@ -1147,7 +1148,7 @@ function keepRunning() {
   if (!second) return;
   const [white,black]=Math.random()<.5?[first,second]:[second,first];
   stopPending();
-  state.job={name:fixedTurn?'Fixed match':'Ranked match',pairs:[{id:uid(),white:white.id,black:black.id,gameId:null}],index:0,control:'unlimited',rated:!fixedTurn,event:'',arena:true,running:true};
+  state.job={name:fixedTurn?'Fixed match':'Ranked match',pairs:[{id:uid(),white:white.id,black:black.id,gameId:null}],index:0,control:autoControl(),rated:!fixedTurn,event:'',arena:true,running:true};
   advanceJob();
   render();
 }
@@ -1252,7 +1253,7 @@ const actions = {
     if (!white||!black) return;
     const rated=!white.engine&&!black.engine&&!white.fixed&&!black.fixed;
     const [w,b]=Math.random()<.5?[white,black]:[black,white];
-    const game=newGame(w,b,{control:'unlimited',rated});
+    const game=newGame(w,b,{control:autoControl(),rated});
     game.manual=true;
     if (state.job) state.job.running=false;
     swapGame(game,true,'arena');
@@ -1326,6 +1327,7 @@ document.addEventListener('change',async event=>{
     if (target.form.dataset.page==='arena' && target.name==='white') restrictOpponents(target.form,matchPlayers(target.form.rated.checked));
     updatePicks(target.form);
   }
+  if (target.matches('select[data-auto-control]')) {localStorage.setItem('chess-arena-control',target.value);state.autoControl=target.value;render();return;}
   if (target.matches('select[data-rival]')) {ui.rivalId=target.value;render();return;}
   if (target.matches('form[data-form=match] input[name=rated]')) {
     const form=target.form, players=matchPlayers(target.checked), bots=players.filter(player=>player.type==='bot');
@@ -1492,7 +1494,7 @@ window.addEventListener('pagehide',()=>{
     save();
   }
 });
-state.autoMain=autoMain;state.autoMode=autoMode();state.speedrun=speedOn;
+state.autoMain=autoMain;state.autoMode=autoMode();state.speedrun=speedOn;state.autoControl=autoControl();
 const syncLive=()=>{
   if (!watchRoom) return;
   if (watchRoom.matches.ratings) state.liveRatings=watchRoom.matches.ratings;
