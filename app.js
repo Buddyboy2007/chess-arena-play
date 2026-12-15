@@ -952,7 +952,7 @@ function advanceJob() {
   const pair=job.pairs[job.index];
   if (!pair) {job.running=false;save();return;}
   // Never cut off a match that is being played: the queue waits for the board to be free.
-  const busy=!state.live.result && state.live.turnStarted!==null && state.live.moves.length>0 && pair.gameId!==state.live.id;
+  const busy=!state.live.result && state.live.turnStarted!==null && (state.live.moves.length>0||state.live.manual) && pair.gameId!==state.live.id;
   clearTimeout(jobWait);
   if (busy) {
     if (!job.waitingToast) {job.waitingToast=true;toast('Queued \u2014 starts when the current match ends');}
@@ -1022,6 +1022,8 @@ function keepRunning() {
   hideJunk();
   ensureStanding();
   if (route==='play') return;
+  // A match the user picked plays through; the auto arena only carries on once it has finished.
+  if (state.live?.manual && !state.live.result) return;
   if (state.job?.running || (state.job && state.job.index<state.job.pairs.length && state.job.event && !state.events.some(e=>e.id===state.job.event))) return;
   if (state.live && !state.live.result && state.live.moves.length && (state.live.white.type==='human'||state.live.black.type==='human')) return;
   // Auto off: once the main match is finished, nothing new starts. Auto on: carry on with a ranked pairing of similar Elo.
@@ -1261,6 +1263,7 @@ const formActions = {
     const fen=data.get('fen').trim()||DEFAULT_POSITION;
     if (fen!==DEFAULT_POSITION&&data.has('rated')) throw Error('Uncheck Ranked match to play from a custom FEN.');
     const game=newGame(white,black,{control:data.get('control'),rated:data.has('rated'),fen});
+    game.manual=true;
     if (state.job) state.job.running=false;
     dialog.close();
     swapGame(game,true,form.dataset.page);
