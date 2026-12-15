@@ -3,7 +3,7 @@ import {imageSrc} from './images.js?v=img-2';
 import {sideIntents} from './intents.js?v=intent-1';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf, ARCHIVE_TABS, archiveCategory} from './core.js?v=cat-1-s-a-x';
+import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf, ARCHIVE_TABS, archiveCategory} from './core.js?v=cat-1-s-a-x-t';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
@@ -426,7 +426,7 @@ export function tournamentsPage(state, event) {
     (state.events.length?'<div class="grid-cards">'+state.events.map(item=>'<a class="card person-card" href="#tournaments/'+esc(item.id)+'"><h3>'+esc(item.name)+'</h3><p style="margin-top:7px">'+esc(item.format)+' · '+item.players.length+' competitors</p>'+
       pill(state.games.filter(game=>game.event===item.id).length+' / '+item.pairings.length+' matches','violet')+'</a>').join('')+'</div>':'<section class="card">'+empty('trophy','No tournaments yet','Pick your competitors and start a round-robin event.',btn('new-event','Create a tournament','plus','soft'))+'</section>');
   const results = state.games.filter(game=>game.event===event.id);
-  const standings = event.players.map(id=>{
+  const standings = event.players.filter(id=>state.players.some(entry=>entry.id===id)).map(id=>{
     const player = state.players.find(entry=>entry.id===id);
     const games = results.filter(game=>game.white.id===id||game.black.id===id);
     return {player,games:games.length,points:games.reduce((sum,game)=>sum+scoreOf(game.result,game.white.id===id?'w':'b'),0)};
@@ -436,7 +436,7 @@ export function tournamentsPage(state, event) {
     '<section class="card section-card"><h2>Standings</h2>'+table(standings.map((entry,index)=>'<tr><td>'+(index+1)+'</td><td><a class="table-player" href="#players/'+esc(entry.player.id)+'">'+avatar(entry.player,'tiny')+esc(entry.player.name)+'</a></td><td>'+entry.games+'</td><td>'+entry.points+'</td></tr>'),['Rank','Player','Played','Points'])+'</section>'+
     '<section class="card section-card"><h2>Pairings</h2>'+table(event.pairings.map(pair=>{
       const game = results.find(entry=>entry.pairing===pair.id);
-      return '<tr><td>'+pair.round+'</td><td>'+esc(state.players.find(player=>player.id===pair.white).name)+'</td><td>'+esc(state.players.find(player=>player.id===pair.black).name)+'</td><td>'+(game?'<a class="text-button" href="#history/'+esc(game.id)+'">'+esc(game.result)+'</a>':'Pending')+'</td></tr>';
+      return '<tr><td>'+pair.round+'</td><td>'+esc((state.players.find(player=>player.id===pair.white)?.name||'Removed'))+'</td><td>'+esc((state.players.find(player=>player.id===pair.black)?.name||'Removed'))+'</td><td>'+(game?'<a class="text-button" href="#history/'+esc(game.id)+'">'+esc(game.result)+'</a>':'Pending')+'</td></tr>';
     }),['Round','White','Black','Result'])+'</section>';
 }
 export function settingsPage(state) {

@@ -1,9 +1,9 @@
 import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
-  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, rankedEloLocked, rankedEloOverride, tier, poolFor} from './core.js?v=cat-1-s-a-x';
+  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, rankedEloLocked, rankedEloOverride, tier, poolFor} from './core.js?v=cat-1-s-a-x-t';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, archivePage, tournamentsPage, settingsPage, rivalPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=cat-1-s-a-x';
-import { newGame } from './core.js?v=cat-1-s-a-x';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, archivePage, tournamentsPage, settingsPage, rivalPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=cat-1-s-a-x-t';
+import { newGame } from './core.js?v=cat-1-s-a-x-t';
 import {starterImages} from './starter-images.js?v=1';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-5';
@@ -1017,7 +1017,16 @@ function advanceJob() {
     return;
   }
   const white=playerById(pair.white), black=playerById(pair.black);
-  if (!white || !black) {job.running=false;save();toast('A scheduled competitor is missing.');return;}
+  if (!white || !black) {
+    // A removed competitor never blocks the schedule: drop their pairings and carry on.
+    const event=state.events.find(entry=>entry.id===job.event);
+    if (event) pruneEvent(event);
+    job.index++;
+    if (job.index>=job.pairs.length) job.running=false;
+    save();
+    if (job.running) timer=setTimeout(advanceJob,0);
+    return;
+  }
   const game=newGame(white,black,{control:job.control,rated:job.rated,event:job.event,pairing:pair.id});
   pair.gameId=game.id;
   swapGame(game,true);
@@ -1034,8 +1043,17 @@ const standing = [
   {key:'engines',title:'Engine Championship',rated:false,pool:()=>state.players.filter(p=>p.engine&&!p.melee&&!p.archived).sort((x,y)=>y.start-x.start)}
 ];
 const eventDone = event => event.pairings.every(pair=>state.games.some(game=>game.event===event.id&&game.pairing===pair.id));
+// Pairings that name a character who no longer exists can never be played; remove them so the event can finish.
+function pruneEvent(event) {
+  const alive=id=>state.players.some(player=>player.id===id);
+  const before=event.pairings.length;
+  event.players=event.players.filter(alive);
+  event.pairings=event.pairings.filter(pair=>alive(pair.white)&&alive(pair.black));
+  return event.pairings.length!==before;
+}
 function ensureStanding() {
   let added=false;
+  for (const event of state.events) if (pruneEvent(event)) added=true;
   for (const def of standing) {
     const seasons=state.events.filter(event=>event.standing===def.key);
     const latest=seasons.at(-1);
