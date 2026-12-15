@@ -340,3 +340,4 @@ dialog.game-over .dialog-head .icon-btn{position:absolute;right:10px;top:12px;ba
 .follow-body{display:grid;grid-template-columns:minmax(220px,420px) 1fr;gap:16px;margin-top:12px}
 .follow-moves{font-size:12px;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}
 @media(max-width:700px){.follow-body{grid-template-columns:1fr}}
+.watch-follow .watch-card-head .auto-toggle{margin-left:auto}.watch-follow .watch-card-head .auto-toggle+.button{margin-left:0}
