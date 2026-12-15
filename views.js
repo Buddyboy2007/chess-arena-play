@@ -22,7 +22,7 @@ export const countryName = code => !code || code === 'XX' ? 'International' : di
 const isoCodes = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
 export const countryCodes = ['XX', ...isoCodes.sort((a,b) => countryName(a).localeCompare(countryName(b)))];
 export const countryOptions = selected => countryCodes.map(code=>option(code,flag(code)+' '+countryName(code),selected)).join('');
-export const initials = name => name.trim().split(/\s+/).slice(0,2).map(word => Array.from(word)[0]).join('').toUpperCase().slice(0,3);
+export const initials = name => name.replace(/\s*\(.*\)\s*$/,'').trim().split(/\s+/).slice(0,2).map(word => Array.from(word)[0]).join('').toUpperCase().slice(0,3);
 // AI engines get a generated emblem (chip with the engine's initials) and a CPU mark.
 function engineLogo(player) {
   let hash=0; for (const ch of player.name) hash=(hash*31+ch.charCodeAt(0))>>>0;
