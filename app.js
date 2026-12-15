@@ -84,6 +84,17 @@ function restoreState() {
         const engineWords=new Set(starterPlayers.filter(p=>p.engine&&!p.melee).map(p=>p.name.toLowerCase().split(/[\s-]/)[0]));
         for (const player of saved.players) if (player.type==='bot' && !player.rankedOf && !player.engine && engineWords.has(player.name.toLowerCase().split(/[\s-]/)[0])) {player.engine=true; player.fixed=true;}
         for (const player of saved.players) { const s=starterPlayers.find(p=>p.id===player.id&&p.engine); if (s) player.country=s.country; }
+        // Repair Ranked twins that lost their link (an old profile-edit bug) and drop any twin of a twin.
+        const byId=new Map(saved.players.map(p=>[p.id,p]));
+        for (const player of saved.players) {
+          const baseId=player.id.endsWith('-ranked')?player.id.slice(0,-7):null;
+          if (baseId && byId.has(baseId) && !player.rankedOf) player.rankedOf=baseId;
+        }
+        saved.players=saved.players.filter(p=>!/\(Ranked\)\s*\(Ranked\)/.test(p.name) && !(p.rankedOf && byId.get(p.rankedOf)?.rankedOf));
+        for (const player of saved.players) if (player.rankedOf) {
+          const base=byId.get(player.rankedOf); if (!base) continue;
+          player.name=base.name+' (Ranked)'; player.fixed=false; player.portrait=base.portrait; player.color=base.color;
+        }
         const engineIds=new Set(saved.players.filter(p=>p.engine).map(p=>p.id));
         saved.players=saved.players.filter(p=>!(p.rankedOf && engineIds.has(p.rankedOf)));
         for (const player of [...saved.players]) {
@@ -1256,11 +1267,12 @@ const formActions = {
     const attrs=type!=='bot'?null:engine?{...attributesForStyle(style),calculation:99,consistency:96,tactics:95,positional:95,resistance:99}:attributesForStyle(style);
     const changed=existing && (existing.style!==style||JSON.stringify(existing.attrs)!==JSON.stringify(attrs));
     const id=existing?.id||uid();
-    const player={id,name,public:existing?.public||false,publishKey:existing?.publishKey,country:data.get('country'),color:data.get('color'),fixed:existing?(existing.fixed||false):type==='bot',engine:engine||undefined,portrait:data.has('removeImage')?undefined:existing?.portrait,bio:data.get('bio').trim(),nickname:data.get('nickname').trim(),
+    // Keep every field the form does not edit (Ranked link, community flags, archive state...).
+    const player={...(existing||{}),id,name,public:existing?.public||false,publishKey:existing?.publishKey,country:data.get('country'),color:data.get('color'),fixed:existing?(existing.fixed||false):type==='bot',engine:engine||undefined,portrait:data.has('removeImage')?undefined:existing?.portrait,bio:data.get('bio').trim(),nickname:data.get('nickname').trim(),
       start,image,type,style,attrs,version:existing?existing.version+Number(!!changed):1};
     if (existing) state.players[state.players.indexOf(existing)]=player;
     else state.players.push(player);
-    if (type==='bot' && !engine && !player.sharedOnly && !player.public && !player.publishKey) syncRankedTwin(player);
+    if (type==='bot' && !engine && !player.rankedOf && !player.sharedOnly && !player.public && !player.publishKey) syncRankedTwin(player);
     save();
     if (dialog.open) dialog.close();
     go('players/'+id);
