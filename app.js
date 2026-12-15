@@ -192,7 +192,7 @@ function serverGame(entry) {
     try {move=board.move({from:code.slice(0,2),to:code.slice(2,4),promotion:code[4]});} catch {break;}
     moves.push({from:move.from,to:move.to,promotion:move.promotion,san:move.san,color:move.color,captured:move.captured,fen:move.after,eval:null,ms:0});
   }
-  return {id:entry.id,white:sides[0],black:sides[1],control:'classical',rated:false,fen:DEFAULT_POSITION,moves,clocks:{w:null,b:null},turnStarted:null,
+  return {id:entry.id,white:sides[0],black:sides[1],control:'unlimited',rated:false,fen:DEFAULT_POSITION,moves,clocks:{w:null,b:null},turnStarted:null,
     date:entry.date,finished:entry.date,result:entry.result,reason:entry.reason,event:entry.tournament,pairing:'',changes:{},tournamentName:entry.name,fromServer:true};
 }
 async function loadServerArchive() {
