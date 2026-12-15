@@ -5,7 +5,7 @@ import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, contr
   shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-31';
 import { newGame } from './core.js?v=elo-8';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
-import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-3';
+import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-4';
 import {createWatchRoom} from './watch.js?v=live-13';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-2';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js?v=rank-1';

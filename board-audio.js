@@ -1,5 +1,17 @@
 let context;
 let impact;
+let bus;
+// Everything goes through a boost + limiter so the sounds are loud without clipping.
+function master() {
+  if (!bus) {
+    const gain=context.createGain(), limiter=context.createDynamicsCompressor();
+    gain.gain.value=4.5;
+    limiter.threshold.value=-8;limiter.knee.value=6;limiter.ratio.value=12;limiter.attack.value=.002;limiter.release.value=.12;
+    gain.connect(limiter).connect(context.destination);
+    bus=gain;
+  }
+  return bus;
+}
 
 export function armBoardAudio() {
   const BrowserAudio = globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -22,7 +34,7 @@ function strike(time, {low, high, decay, volume}) {
   gain.gain.setValueAtTime(.001, time);
   gain.gain.exponentialRampToValueAtTime(volume, time + .002);
   gain.gain.exponentialRampToValueAtTime(.001, time + decay);
-  tone.connect(gain).connect(context.destination);
+  tone.connect(gain).connect(master());
   tone.start(time);
   tone.stop(time + decay + .01);
 }
@@ -44,7 +56,7 @@ function tap(time, volume, frequency) {
   filter.frequency.value = frequency;
   filter.Q.value = .8;
   gain.gain.value = volume;
-  source.connect(filter).connect(gain).connect(context.destination);
+  source.connect(filter).connect(gain).connect(master());
   source.start(time);
 }
 
