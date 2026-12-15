@@ -212,20 +212,20 @@ export function matchPage(state, ui, game, rules, page) {
     (readOnly?'':'<div class="dashboard-row">'+jump('Simulation queue','Run a series of AI matches','zap','simulate')+jump('Create a player','Design an AI personality','wand-sparkles','go-create')+jump('Match history','Replay completed games','archive','go-history')+'</div>');
 }
 export function watchRoomView(matches, active, palette) {
-  const current=matches[active]?.game;
-  const buttons=matches.map(({game,index})=>'<button type="button" role="tab" id="watch-tab-'+index+'" aria-selected="'+(active===index)+'" aria-controls="watch-panel" data-action="watch-game" data-index="'+index+'">'+
-    '<span class="watch-status">'+(game?.result?'Finished':'● Live')+'</span><strong>'+esc(game?game.white.name+' vs. '+game.black.name:'Preparing match')+'</strong></button>').join('');
-  if (!current) return '<h2>Live AI matches</h2><p>Preparing matches…</p>';
-  const position=shownGame(current,{});
+  if (!matches.some(match=>match.game)) return '<h2>Live AI matches</h2><p>Preparing matches…</p>';
   const records=matches.records||{};
   const recordText=id=>{const r=records[id];return r?' · '+r.wins+'W '+r.losses+'L '+r.draws+'D live':'';};
   const playerLine=(player,side)=>'<div class="watch-player">'+avatar(player)+'<div><strong>'+esc(player.name)+' '+flag(player.country)+'</strong><p>'+side+' · '+fmt(matches.ratings?.[player.id]?.elo ?? player.start)+' Elo · Ranked'+recordText(player.id)+'</p></div></div>';
-  return '<div class="watch-heading"><h2>Live AI matches</h2><p>Three games play around the clock, whether or not anyone is watching.</p></div>'+
-    '<div class="watch-tabs" role="tablist" aria-label="Live matches">'+buttons+'</div>'+
-    '<div class="watch-content" id="watch-panel" role="tabpanel" aria-labelledby="watch-tab-'+active+'"><div class="watch-board">'+boardView({},position,palette,false,true)+'</div>'+
-    '<div class="watch-info">'+playerLine(current.black,'Player 2')+playerLine(current.white,'Player 1')+
-    '<p class="watch-last">'+(current.result?esc(current.result+' · '+current.reason):
-      (position.board.turn()==='w'?'White':'Black')+' to move · '+esc(current.moves.at(-1)?.san||'Starting position'))+'</p></div></div>';
+  const cards=matches.map(({game,index})=>{
+    if (!game) return '<article class="watch-card"><p>Preparing match…</p></article>';
+    const position=shownGame(game,{});
+    return '<article class="watch-card" aria-label="Live match '+(index+1)+'"><div class="watch-card-head"><span class="watch-status">'+(game.result?'Finished':'● Live')+'</span><strong>'+esc(game.white.name+' vs. '+game.black.name)+'</strong></div>'+
+      '<div class="watch-board">'+boardView({},position,palette,false,true)+'</div>'+
+      '<div class="watch-info">'+playerLine(game.black,'Player 2')+playerLine(game.white,'Player 1')+
+      '<p class="watch-last">'+(game.result?esc(game.result+' · '+game.reason):
+        (position.board.turn()==='w'?'White':'Black')+' to move · '+esc(game.moves.at(-1)?.san||'Starting position'))+'</p></div></article>';
+  }).join('');
+  return '<div class="watch-heading"><h2>Live AI matches</h2><p>Three ranked games play around the clock, whether or not anyone is watching.</p></div><div class="watch-grid">'+cards+'</div>';
 }
 function simulationCard(state) {
   const job = state.job;
