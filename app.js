@@ -1,12 +1,12 @@
 import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
-  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats} from './core.js?v=elo-8';
+  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, tier, poolFor} from './core.js?v=elo-8';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
-import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
+import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
   shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-29';
 import { newGame } from './core.js?v=elo-8';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-3';
-import {createWatchRoom} from './watch.js?v=live-12';
+import {createWatchRoom} from './watch.js?v=live-13';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-2';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js?v=rank-1';
 
@@ -376,19 +376,34 @@ function finish(result, reason, move = null) {
   if (state.job?.running) timer=setTimeout(advanceJob,650);
   else if (viewingMatch()) setTimeout(()=>gameOver(game),700);
 }
+let overTimer=0;
 function gameOver(game) {
   if (state.live!==game || dialog.open) return;
-  const score=game.result==='1/2-1/2'?'Draw':game.result==='1-0'?game.white.name+' won':game.black.name+' won';
-  const row=(player,color)=>{
+  clearTimeout(overTimer);
+  const draw=game.result==='1/2-1/2';
+  const score=draw?'Draw':game.result==='1-0'?game.white.name+' won':game.black.name+' won';
+  const reason=game.reason||'';
+  const row=(player,color,index)=>{
     const change=game.changes?.[player.id];
     const delta=change?change.after-change.before:null;
-    const won=game.result===(color==='w'?'1-0':'0-1');
-    return '<div class="over-player'+(won?' winner':'')+'">'+avatar(player,'big')+'<div><strong>'+esc(player.name)+'</strong><span>'+(color==='w'?'White':'Black')+'</span></div>'+
-      (delta===null?'<b class="elo-change none">'+(player.fixed?'Fixed':'—')+'</b>':'<b class="elo-change '+(delta>0?'up':delta<0?'down':'none')+'">'+(delta>0?'+':'')+delta+'</b>')+'</div>';
+    const won=!draw && game.result===(color==='w'?'1-0':'0-1');
+    const rating=change?change.after:ratingStats(state,player,game.control,poolFor(game)).rating;
+    const shown=Math.round(rating);
+    const pct=Math.max(4,Math.min(100,shown/3000*100));
+    const col=/^#[0-9a-f]{6}$/i.test(player.color)?player.color:'#754bec';
+    const end=draw?'<span class="over-end draw" title="Draw">&#189;</span>':won?'<span class="over-end flag" title="Winner">&#127937;</span>':'<span class="over-end skull" title="Defeated">&#128128;</span>';
+    const why=draw?'Drew by '+reason.toLowerCase():won?'Won by '+reason.toLowerCase():'Lost by '+reason.toLowerCase();
+    return '<div class="over-card'+(won?' winner':'')+'" style="--pc:'+col+'">'+
+      '<div class="over-top">'+avatar(player,'big')+'<div class="over-who"><strong>'+esc(player.name)+'</strong><span>'+esc(why)+'</span></div>'+
+      '<b class="over-tier">'+esc(tier(shown))+'</b></div>'+
+      '<div class="over-track" style="--w:'+pct.toFixed(1)+'%;--d:'+(index*.25)+'s"><i class="over-bar"></i>'+end+'</div>'+
+      '<div class="over-nums"><span>'+fmt(shown)+' Elo'+(player.fixed?' · Fixed':'')+'</span>'+
+      (delta===null?'<b class="elo-change none">'+(player.fixed?'Fixed':'—')+'</b>':'<b class="elo-change '+(delta>0?'up':delta<0?'down':'none')+'">'+(delta>0?'+':delta<0?'\u2212':'\u00b1')+Math.abs(delta)+'</b>')+'</div></div>';
   };
-  modal(score,'<p class="over-reason">by '+esc(game.reason.toLowerCase())+' · '+(game.rated?'Ranked':'Casual')+'</p><div class="over-players">'+row(game.white,'w')+row(game.black,'b')+'</div>'+
+  modal(score,'<p class="over-reason">'+esc(reason)+' · '+(game.rated?'Ranked':'Casual')+'</p><div class="over-players">'+row(game.white,'w',0)+row(game.black,'b',1)+'</div>'+
     '<div class="form-actions over-actions">'+btn('close-dialog','Review')+btn('rematch','Rematch',null,'primary')+btn('new-play','New match')+'</div>');
   dialog.classList.add('game-over');
+  overTimer=setTimeout(()=>{ if (dialog.open && dialog.classList.contains('game-over')) dialog.close(); },5000+Math.random()*3000);
 }
 let gradeWorker=null;
 const gradeJobs=new Map();
@@ -784,7 +799,7 @@ function simulationDialog() {
   modal('Simulation queue','<p class="dialog-desc">Queue AI matches in this browser. Each pairing swaps colors on the return game.</p>'+
     '<form data-form="simulation"><div class="form-row"><label>Matches<input name="count" type="number" min="1" max="100" value="6" required></label>'+
     '<label>Matchmaking<select name="method"><option value="similar">Similar starting Elo</option><option value="random">Random opponents</option></select></label></div>'+
-    '<label>Time control<select name="control">'+controlOptions('blitz')+'</select></label>'+
+    '<label>Time control<select name="control">'+controlOptions('classical')+'</select></label>'+
     '<fieldset><legend>Select bots</legend>'+bots.map(player=>'<label class="check-row"><input type="checkbox" name="bots" value="'+esc(player.id)+'" checked> '+flag(player.country)+' '+esc(player.name)+'</label>').join('')+'</fieldset>'+
     '<label class="check-row"><input type="checkbox" name="rated" checked> Ranked games</label>'+cancelFooter('Run queue')+'</form>');
 }
@@ -827,7 +842,7 @@ function ensureStanding() {
     const ids=def.pool().slice(0,24).map(player=>player.id);
     if (ids.length<2) continue;
     state.events.push({id:uid(),name:def.title+' · Season '+(seasons.length+1),format:'Round robin',players:ids,pairings:roundRobin(ids,false),
-      control:'blitz',rated:def.rated,standing:def.key});
+      control:'classical',rated:def.rated,standing:def.key});
     added=true;
   }
   if (added) save();
@@ -866,7 +881,7 @@ function keepRunning() {
   if (last!==null) choices.sort((x,y)=>Math.abs((elo(x.pair.white)+elo(x.pair.black))/2-last)-Math.abs((elo(y.pair.white)+elo(y.pair.black))/2-last));
   const {event,pair}=choices[last===null?0:Math.floor(Math.random()*Math.min(3,choices.length))];
   stopPending();
-  state.job={name:event.name,pairs:[{...pair,gameId:null}],index:0,control:event.control,rated:event.rated,event:event.id,running:true};
+  state.job={name:event.name,pairs:[{...pair,gameId:null}],index:0,control:event.standing&&(event.control==='blitz'||event.control==='unlimited')?'classical':event.control,rated:event.rated,event:event.id,running:true};
   advanceJob();
   render();
 }
@@ -874,7 +889,7 @@ function eventModal() {
   const available=visiblePlayers().filter(player=>player.type==='bot');
   modal('Create tournament','<form data-form="event"><label>Tournament name<input name="name" maxlength="65" required placeholder="Arena Championship"></label>'+
     '<div class="form-row"><label>Format<select name="format"><option>Round robin</option><option>Double round robin</option></select></label>'+
-    '<label>Time control<select name="control">'+controlOptions('blitz')+'</select></label></div><fieldset><legend>Competitors</legend>'+
+    '<label>Time control<select name="control">'+controlOptions('classical')+'</select></label></div><fieldset><legend>Competitors</legend>'+
     available.map(player=>'<label class="check-row"><input type="checkbox" name="bots" value="'+player.id+'" checked> '+flag(player.country)+' '+esc(player.name)+'</label>').join('')+'</fieldset>'+
     '<label class="check-row"><input type="checkbox" name="rated" checked> Ranked tournament</label>'+cancelFooter('Create tournament')+'</form>');
 }

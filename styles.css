@@ -342,3 +342,18 @@ dialog.game-over .dialog-head .icon-btn{position:absolute;right:10px;top:12px;ba
 @media(max-width:700px){.follow-body{grid-template-columns:1fr}}
 .watch-follow .watch-card-head .auto-toggle{margin-left:auto}.watch-follow .watch-card-head .auto-toggle+.button{margin-left:0}
 .follow-clock{margin-left:auto;font:700 18px ui-monospace,monospace;background:#262421;color:#fff;border-radius:6px;padding:3px 9px}.follow-clock.ticking{background:#81b64c;color:#10170a}.follow-thought{font-weight:600;margin:6px 0}.follow-moves small{opacity:.6}
+
+.over-card{background:var(--soft);border-radius:10px;padding:10px 12px;text-align:left;border:2px solid var(--pc);box-shadow:0 0 0 1px #0002}
+.over-card.winner{box-shadow:0 0 14px color-mix(in srgb,var(--pc) 55%,transparent)}
+.over-top{display:flex;align-items:center;gap:10px}
+.over-who{flex:1;min-width:0}.over-who strong{display:block;font-size:16px}.over-who span{color:var(--muted);font-size:12px}
+.over-card .avatar.big{width:42px;height:42px;outline:3px solid var(--pc);outline-offset:0}
+.over-tier{font-size:22px;font-weight:900;padding:2px 10px;border-radius:8px;background:var(--pc);color:#fff;text-shadow:0 1px 2px #0006}
+.over-track{position:relative;height:26px;margin:10px 0 4px;background:#0000001a;border-radius:13px;overflow:hidden}
+.over-bar{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:13px;background:linear-gradient(90deg,color-mix(in srgb,var(--pc) 45%,#fff0),var(--pc));animation:over-shoot 1.1s var(--d) cubic-bezier(.12,.8,.2,1) forwards}
+.over-end{position:absolute;top:50%;left:0;transform:translate(-100%,-50%);font-size:20px;line-height:1;opacity:0;animation:over-fly 1.1s var(--d) cubic-bezier(.12,.8,.2,1) forwards}
+@keyframes over-shoot{from{width:0}to{width:var(--w)}}
+@keyframes over-fly{from{left:0;opacity:1}to{left:var(--w);opacity:1}}
+.over-nums{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+.over-nums .elo-change{font-size:22px}
+@media (prefers-reduced-motion:reduce){.over-bar{animation-duration:.01s}.over-end{animation-duration:.01s}}
