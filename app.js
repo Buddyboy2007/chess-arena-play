@@ -4,6 +4,7 @@ import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
   shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-40';
 import { newGame } from './core.js?v=elo-12';
+import {starterImages} from './starter-images.js?v=1';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-5';
 import {createWatchRoom} from './watch.js?v=live-14';
@@ -114,6 +115,11 @@ function restoreState() {
 }
 const forestLink = new URLSearchParams(location.search).get('board')==='forest';
 state = applyForestRelease(restoreState(),forestLink);
+// Once per device, give the starter Ranked twins their pictures, so the website and the app match. A later upload replaces it.
+if (!state.starterImages1) {
+  for (const player of state.players) if (starterImages[player.id]) player.image=starterImages[player.id];
+  state.starterImages1=true;
+}
 rules = loadGame(state.live);
 externalize(state.players);
 function save() {
