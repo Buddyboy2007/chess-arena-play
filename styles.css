@@ -466,3 +466,14 @@ dialog.game-over::backdrop{background:transparent}
 .lt-wrap.lt-single{display:block}
 .lt-extra{display:grid;gap:12px;margin-top:16px}
 .scout h3{margin:14px 0 4px;font-size:15px}.scout p{margin:0;line-height:1.55}
+
+/* Landing pulse: a ring of the grade colour expands outward from the square, with the grade word on top. */
+.pw-brilliant{--gc:#1ec8c8}.pw-great{--gc:#5b8def}.pw-best{--gc:#8fbf4d}.pw-good{--gc:#b5d28a}
+.pw-inaccuracy{--gc:#f7c631}.pw-mistake{--gc:#f58b2a}.pw-blunder{--gc:#e53b4f}
+.square-cell>.pulse{position:absolute;inset:0;z-index:3;border-radius:50%;background:radial-gradient(circle,var(--gc) 0 45%,transparent 70%);pointer-events:none;animation:pulseOut 1.1s ease-out 3 both}
+.square-cell>.pword{position:absolute;left:50%;top:50%;z-index:6;transform:translate(-50%,-50%);padding:2px 8px;border-radius:999px;background:var(--gc);color:#fff;font-weight:900;font-size:clamp(9px,1.15vw,14px);letter-spacing:.02em;text-shadow:0 1px 2px #0008;box-shadow:0 0 0 2px #fff9,0 4px 14px #0007;white-space:nowrap;pointer-events:none;animation:wordShow 3.4s ease-out forwards}
+.pw-inaccuracy.pword,.pw-good.pword{color:#3b2f00;text-shadow:none}
+@keyframes pulseOut{0%{transform:scale(.6);opacity:.95}100%{transform:scale(3.2);opacity:0}}
+@keyframes wordShow{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}10%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}18%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0}}
+.board .square-cell.last{overflow:visible}
+@media (prefers-reduced-motion:reduce){.square-cell>.pulse{animation:none;opacity:0}.square-cell>.pword{animation:none}}
