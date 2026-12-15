@@ -943,6 +943,8 @@ setInterval(()=>{
   scheduleAI();
   if (viewingMatch()) render();
 },3000);
+// Locked fixed-match roster: the 26 Melee characters as they stand today. New or other fixed characters are never picked.
+const FIXED_ROSTER=['melee-fox','melee-falco','melee-marth','melee-sheik','melee-jigglypuff','melee-peach','melee-captainfalcon','melee-iceclimbers','melee-drmario','melee-pikachu','melee-samus','melee-ganondorf','melee-luigi','melee-mario','melee-younglink','melee-link','melee-donkeykong','melee-yoshi','melee-zelda','melee-roy','melee-gameandwatch','melee-ness','melee-bowser','melee-kirby','melee-pichu','melee-mewtwo'];
 function keepRunning() {
   ensureStanding();
   if (route==='play') return;
@@ -956,12 +958,23 @@ function keepRunning() {
   // Alternate forever: one ranked match (Elo moves, never engines), then one fixed match (Melee characters only).
   const fixedTurn=localStorage.getItem('chess-arena-next')==='fixed';
   const pool=fixedTurn
-    ? visiblePlayers().filter(player=>player.melee&&player.type==='bot'&&!player.archived)
+    ? state.players.filter(player=>FIXED_ROSTER.includes(player.id)&&!player.archived)
     : matchPlayers(true).filter(player=>player.type==='bot'&&!player.archived&&!state.players.find(base=>base.id===player.rankedOf)?.engine);
   if (pool.length<2) return;
   localStorage.setItem('chess-arena-next',fixedTurn?'ranked':'fixed');
   const target=last===null?elo(pool[Math.floor(Math.random()*pool.length)].id):last;
   const first=pool[Math.floor(Math.random()*pool.length)];
+  if (fixedTurn) {
+    // Fixed matches shuffle the locked roster: any two characters, no Elo matching.
+    const others=pool.filter(player=>player.id!==first.id);
+    const rival=others[Math.floor(Math.random()*others.length)];
+    const [w,b]=Math.random()<.5?[first,rival]:[rival,first];
+    stopPending();
+    state.job={name:'Fixed match',pairs:[{id:uid(),white:w.id,black:b.id,gameId:null}],index:0,control:'classical',rated:false,event:'',arena:true,running:true};
+    advanceJob();
+    render();
+    return;
+  }
   const rivals=pool.filter(player=>player.id!==first.id&&player.id.replace(/-ranked$/,'')!==first.id.replace(/-ranked$/,''))
     .sort((x,y)=>Math.abs(elo(x.id)-elo(first.id))-Math.abs(elo(y.id)-elo(first.id)));
   const second=rivals[Math.floor(Math.random()*Math.min(3,rivals.length))];
