@@ -11,7 +11,7 @@
     "appId": "com.chessbrawl.arena",
     "productName": "ChessBrawl",
     "directories": {"output": "dist"},
-    "files": ["main.js", "site/**/*"],
+    "files": ["main.js", "updater.js", "buildinfo.json", "site/**/*"],
     "linux": {"target": ["AppImage"], "category": "Game", "icon": "icon.png"},
     "win": {"target": ["portable"], "icon": "icon.png"},
     "artifactName": "ChessBrawl-${version}-${os}.${ext}"

@@ -434,3 +434,5 @@ dialog.game-over .dialog-head .icon-btn{position:absolute;right:10px;top:12px;ba
 .lt-stat b{display:block;height:100%;background:#769656}
 .lt-stat u{text-decoration:none;opacity:.7}
 @media (max-width:640px){.lt-wrap{grid-template-columns:1fr}.lt-stage{grid-template-columns:1fr}.lt-side{grid-template-columns:auto 1fr;justify-items:start;text-align:left}}
+
+.auto-mode{display:inline-flex;align-items:center;gap:4px;margin-right:8px}.auto-mode .seg-label{font-size:.78rem;color:var(--muted,#9a9a93);margin-right:4px}.auto-mode .button{padding:4px 10px}

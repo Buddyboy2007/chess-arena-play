@@ -1,6 +1,7 @@
 const {app, BrowserWindow, protocol, net, shell, Menu, session} = require('electron');
 const path = require('path');
 const {pathToFileURL} = require('url');
+const {checkForUpdate} = require('./updater');
 
 protocol.registerSchemesAsPrivileged([{scheme:'chessbrawl',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true,stream:true}}]);
 
@@ -36,6 +37,7 @@ app.whenReady().then(() => {
     return net.fetch(pathToFileURL(file).toString());
   });
   createWindow();
+  setTimeout(() => checkForUpdate().catch(() => {}), 4000);
   app.on('activate', () => {if (!BrowserWindow.getAllWindows().length) createWindow();});
 });
 app.on('window-all-closed', () => app.quit());

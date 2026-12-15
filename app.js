@@ -2,7 +2,7 @@ import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initia
   terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, tier, poolFor} from './core.js?v=elo-12';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-38';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-39';
 import { newGame } from './core.js?v=elo-12';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-5';
@@ -46,6 +46,8 @@ let route = getRoute();
 let state;
 const SPEEDUP=3;
 let autoMain=localStorage.getItem('chess-arena-auto')!=='off';
+const autoModes=['players','ai','both'];
+const autoMode=()=>{const mode=localStorage.getItem('chess-arena-mode');return autoModes.includes(mode)?mode:'both';};
 let pending = 0;
 let timer = 0;
 let worker;
@@ -998,12 +1000,16 @@ function keepRunning() {
   const last=state.live?.result?(elo(state.live.white.id)+elo(state.live.black.id))/2:null;
   // Arena matches are their own ranked pairings; championships and tournaments never play on this board.
   // Alternate forever: one ranked match (Elo moves, never engines), then one fixed match (Melee characters only).
-  const fixedTurn=localStorage.getItem('chess-arena-next')==='fixed';
-  const pool=fixedTurn
-    ? state.players.filter(player=>FIXED_ROSTER.includes(player.id)&&!player.archived)
-    : matchPlayers(true).filter(player=>player.type==='bot'&&!player.archived&&player.rankedOf&&!state.players.find(base=>base.id===player.rankedOf)?.engine);
+  // Choose Auto: Players (ranked chessbots + created characters), AI (engines), or Both (alternate, with the Melee roster).
+  const mode=autoMode();
+  const players=()=>state.players.filter(player=>player.type==='bot'&&!player.archived&&!player.engine&&!player.fixed&&!player.melee&&!state.players.find(base=>base.id===player.rankedOf)?.engine);
+  const engines=()=>state.players.filter(player=>player.engine&&!player.melee&&!player.archived);
+  const fixedTurn=mode==='ai'||(mode==='both'&&localStorage.getItem('chess-arena-next')==='fixed');
+  const pool=mode==='ai' ? engines()
+    : fixedTurn ? state.players.filter(player=>FIXED_ROSTER.includes(player.id)&&!player.archived)
+    : players();
   if (pool.length<2) return;
-  localStorage.setItem('chess-arena-next',fixedTurn?'ranked':'fixed');
+  if (mode==='both') localStorage.setItem('chess-arena-next',fixedTurn?'ranked':'fixed');
   const target=last===null?elo(pool[Math.floor(Math.random()*pool.length)].id):last;
   const first=pool[Math.floor(Math.random()*pool.length)];
   if (fixedTurn) {
@@ -1012,7 +1018,7 @@ function keepRunning() {
     const rival=others[Math.floor(Math.random()*others.length)];
     const [w,b]=Math.random()<.5?[first,rival]:[rival,first];
     stopPending();
-    state.job={name:'Fixed match',pairs:[{id:uid(),white:w.id,black:b.id,gameId:null}],index:0,control:'classical',rated:false,event:'',arena:true,running:true};
+    state.job={name:mode==='ai'?'AI match':'Fixed match',pairs:[{id:uid(),white:w.id,black:b.id,gameId:null}],index:0,control:'classical',rated:false,event:'',arena:true,running:true};
     advanceJob();
     render();
     return;
@@ -1120,7 +1126,8 @@ const actions = {
   },
   'new-play':()=>newMatch(true),
   'new-match':()=>newMatch(false),
-  'toggle-auto-main':()=>{autoMain=!autoMain;localStorage.setItem('chess-arena-auto',autoMain?'on':'off');state.autoMain=autoMain;render();if (autoMain) keepRunning();},
+  'auto-mode':el=>{if (autoModes.includes(el.dataset.mode)) {localStorage.setItem('chess-arena-mode',el.dataset.mode);state.autoMode=el.dataset.mode;render();if (autoMain&&state.live?.result) keepRunning();}},
+  'toggle-auto-main':()=>{autoMain=!autoMain;localStorage.setItem('chess-arena-auto',autoMain?'on':'off');state.autoMain=autoMain;state.autoMode=autoMode();render();if (autoMain) keepRunning();},
   'go-create':()=>go('create'),
   'go-arena':()=>go('arena'),
   'go-history':()=>go('history'),
@@ -1339,7 +1346,7 @@ window.addEventListener('pagehide',()=>{
     save();
   }
 });
-state.autoMain=autoMain;
+state.autoMain=autoMain;state.autoMode=autoMode();
 const syncLive=()=>{
   if (!watchRoom) return;
   if (watchRoom.matches.ratings) state.liveRatings=watchRoom.matches.ratings;
