@@ -2,7 +2,7 @@ import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initia
   terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite } from './core.js?v=elo-7';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml } from './views.js?v=live-20';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-21';
 import { newGame } from './core.js?v=elo-7';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-3';
@@ -196,6 +196,28 @@ const viewingMatch = () => route==='arena' || route==='play';
 const canPlay = () => viewingMatch() && !state.live.result && activeSeat().type==='human' && (ui.ply===null||ui.ply===state.live.moves.length);
 
 let watchPaint=0, watchTimer=null, watchHtml='';
+let followSlot=null, followSig='';
+const followedGame=()=>followSlot==='live'?state.live:(followSlot==null?null:watchRoom?.matches[+followSlot]?.game||null);
+document.addEventListener('click',event=>{
+  const stop=event.target.closest('[data-action="unfollow"]');
+  const card=event.target.closest('.watch-card[data-slot]');
+  if (!stop && !card) return;
+  followSlot=stop?null:card.dataset.slot; followSig=''; watchPaint=0;
+  renderWatchRoom();
+  if (followSlot!=null) root.querySelector('#watch-follow-box')?.scrollIntoView({block:'nearest',behavior:'smooth'});
+});
+document.addEventListener('keydown',event=>{if (event.key==='Enter'&&event.target.matches?.('.watch-card[data-slot]')) event.target.click();});
+// While following, the big board repaints every second, and the slot stays selected through new matches.
+setInterval(()=>{
+  if (route!=='arena'||document.hidden||followSlot==null) return;
+  if (followSlot!=='live') watchRoom.tick();
+  const g=followedGame(), box=root.querySelector('#watch-follow-box');
+  if (!box) return;
+  const sig=g?(g.white.id+g.black.id+':'+g.moves.length+':'+(g.result||'')):'none';
+  if (sig===followSig) return;
+  followSig=sig;
+  box.innerHTML=followPanelHtml(g,state.palette);
+},1000);
 function renderWatchRoom() {
   // The three live boards repaint at most once every 5 seconds.
   const wait=5000-(Date.now()-watchPaint);
@@ -211,7 +233,7 @@ function renderWatchRoom() {
   const area=root.querySelector('#watch-room');
   if (!area || !watchRoom) return;
   const activeTab=area.contains(document.activeElement)?document.activeElement.dataset.index:null;
-  watchHtml=watchRoomView(watchRoom.matches,watchIndex,state.palette,state.live);
+  watchHtml=watchRoomView(watchRoom.matches,watchIndex,state.palette,state.live,followSlot,followSlot==null?null:followedGame());
   area.innerHTML=watchHtml;
   if (activeTab!=null) area.querySelector('[data-index="'+activeTab+'"]')?.focus({preventScroll:true});
 }

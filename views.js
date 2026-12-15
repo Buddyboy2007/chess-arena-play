@@ -230,7 +230,7 @@ export function matchPage(state, ui, game, rules, page) {
     (page==='arena'?'<section id="watch-room" class="card section-card watch-room" aria-label="Live AI matches"></section>':'')+
     (readOnly?'':'<div class="dashboard-row">'+jump('Simulation queue','Run a series of AI matches','zap','simulate')+jump('Create a player','Design an AI personality','wand-sparkles','go-create')+jump('Match history','Replay completed games','archive','go-history')+'</div>');
 }
-export function watchRoomView(matches, active, palette, live) {
+export function watchRoomView(matches, active, palette, live, follow = null, followGame = null) {
   if (!matches.some(match=>match.game)) return '<h2>Live AI matches</h2><p>Preparing matches…</p>';
   const records=matches.records||{};
   const recordText=id=>{const r=records[id];return r?' · '+r.wins+'W '+r.losses+'L '+r.draws+'D live':'';};
@@ -238,15 +238,15 @@ export function watchRoomView(matches, active, palette, live) {
   const card=(game,index,label,attrs='')=>{
     if (!game) return '<article class="watch-card"><p>Preparing match…</p></article>';
     const position=shownGame(game,{});
-    return '<article class="watch-card" '+attrs+' aria-label="'+label+'"><div class="watch-card-head"><span class="watch-status">'+(game.result?'Finished':'● Live')+'</span><strong>'+esc(game.white.name+' vs. '+game.black.name)+'</strong></div>'+
+    return '<article class="watch-card'+(follow!=null&&attrs.includes('data-slot="'+follow+'"')?' following':'')+'" tabindex="0" '+attrs+' aria-label="'+label+' — click to watch"><div class="watch-card-head"><span class="watch-status">'+(game.result?'Finished':'● Live')+'</span><strong>'+esc(game.white.name+' vs. '+game.black.name)+'</strong></div>'+
       '<div class="watch-board">'+boardView({},position,palette,false,true)+'</div>'+
       '<div class="watch-info">'+playerLine(game.black,'Player 2')+playerLine(game.white,'Player 1')+
       '<p class="watch-last">'+(game.result?esc(game.result+' · '+game.reason):
         (position.board.turn()==='w'?'White':'Black')+' to move · '+esc(game.moves.at(-1)?.san||'Starting position'))+'</p></div></article>';
   };
   const liveOk=live&&live.white.type==='bot'&&live.black.type==='bot';
-  const cards=matches.map(({game,index})=>card(game,index,'Live match '+(index+1))).join('')+(liveOk?card(live,3,'Championship match','id="watch-live"'):'');
-  return '<div class="watch-heading"><h2>Live AI matches</h2><p>Three ranked games play around the clock, plus the current championship match in real time.</p></div><div class="watch-grid">'+cards+'</div>';
+  const cards=matches.map(({game,index})=>card(game,index,'Live match '+(index+1),'data-slot="'+index+'"')).join('')+(liveOk?card(live,3,'Championship match','id="watch-live" data-slot="live"'):'');
+  return '<div class="watch-heading"><h2>Live AI matches</h2><p>Three ranked games play around the clock, plus the current championship match in real time.</p></div><div id="watch-follow-box">'+(followGame?followPanelHtml(followGame,palette):'')+'</div><div class="watch-grid">'+cards+'</div>';
 }
 function simulationCard(state) {
   const job = state.job;
@@ -397,3 +397,14 @@ export function settingsPage(state) {
 export {repository};
 
 export function liveCardHtml(live, palette) { return watchRoomView([{game:live,index:0}],0,palette,null).match(/<article class="watch-card".*?<\/article>/s)?.[0].replace('aria-label="Live match 1"','id="watch-live" aria-label="Championship match"')||''; }
+
+// Big board for the match being followed; the slot (not the game) is what stays selected, so it carries on into each new match.
+export function followPanelHtml(game, palette) {
+  if (!game) return '<section class="watch-follow"><p>Waiting for the next match…</p><button class="button soft" data-action="unfollow">Stop watching</button></section>';
+  const position=shownGame(game,{});
+  const line=player=>'<div class="watch-player">'+avatar(player)+'<div><strong>'+esc(player.name)+' '+flag(player.country)+'</strong><p>'+fmt(player.start)+' Elo'+(player.fixed?' · Fixed':' · Ranked')+'</p></div></div>';
+  const moves=game.moves.slice(-16).map(move=>esc(move.san)).join(' ');
+  return '<section class="watch-follow" aria-label="Watching match"><div class="watch-card-head"><span class="watch-status">'+(game.result?'Finished — next match starting soon':'● Live')+'</span><strong>Watching: '+esc(game.white.name+' vs. '+game.black.name)+'</strong><button class="button soft" data-action="unfollow">Stop watching</button></div>'+
+    '<div class="follow-body"><div class="follow-board">'+boardView({},position,palette,false,true)+'</div><div class="follow-info">'+line(game.black)+line(game.white)+
+    '<p class="watch-last">'+(game.result?esc(game.result+' · '+game.reason):(position.board.turn()==='w'?'White':'Black')+' to move')+'</p><p class="follow-moves">'+(moves||'Starting position')+'</p></div></div></section>';
+}
