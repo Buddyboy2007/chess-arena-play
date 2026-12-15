@@ -307,6 +307,8 @@ export function timeoutResult(board) {
       ? ['1/2-1/2','Timeout with insufficient mating material']
       : [winner === 'w' ? '1-0' : '0-1','Timeout'];
 }
+// Ranked Elo of these characters can only ever go up.
+export const eloProtected = player => /magnus|cristobal|rodrigo/i.test(String(player?.name||'').replace(/ \(Ranked\)$/,''));
 export function ratingStats(state, player, control, pool) {
   const games = state.games.filter(game => game.white.id === player.id || game.black.id === player.id);
   const matching = games.filter(game => (!control || game.control === control) && (!pool || poolFor(game) === pool));
@@ -319,7 +321,7 @@ export function ratingStats(state, player, control, pool) {
   const rec = player.rankedOf ? state.liveRecords?.[player.id] : null;
   const extra = rec ? {g:rec.games||0, w:rec.wins||0, d:rec.draws||0, l:rec.losses||0} : {g:0,w:0,d:0,l:0};
   return {games:matching.length+extra.g,wins:wins+extra.w,draws:draws+extra.d,losses:matching.length-wins-draws+extra.l,rated:progress.length,
-    rating:progress.at(-1) ?? live?.elo ?? player.start, peak:Math.max(player.start,live?.elo ?? 0,...progress),progress};
+    rating:eloProtected(player) ? Math.max(player.start,live?.elo ?? 0,...progress) : progress.at(-1) ?? live?.elo ?? player.start, peak:Math.max(player.start,live?.elo ?? 0,...progress),progress};
 }
 export function recordGame(state, game, result, reason, now = Date.now()) {
   if (game.result || state.games.some(entry => entry.id === game.id)) return false;
@@ -338,6 +340,7 @@ export function recordGame(state, game, result, reason, now = Date.now()) {
       [game.white.id]:{before:w.rating,after:Math.max(100,Math.round(w.rating+k(w)*diff))},
       [game.black.id]:{before:b.rating,after:Math.max(100,Math.round(b.rating-k(b)*diff))},
     };
+    for (const [side,stat] of [[game.white,w],[game.black,b]]) if (eloProtected(side)) game.changes[side.id].after=Math.max(stat.rating,game.changes[side.id].after);
     if (game.white.fixed) delete game.changes[game.white.id];
     if (game.black.fixed) delete game.changes[game.black.id];
   }

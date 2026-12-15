@@ -1,6 +1,6 @@
 // The two 24/7 tournaments shown on the Tournaments page. The server job plays a ply every 10 s; this page
 // fetches the recording and steps each board one ply every 10 s, updating in place (never re-rendering the page).
-import {Chess} from './core.js?v=elo-12';
+import {Chess} from './core.js?v=elo-13';
 const SITE_FEED='https://buddyboy2007.github.io/chess-arena-play/data/tournaments.json';
 const STEP=10000, FETCH=30000;
 const esc=text=>String(text).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
