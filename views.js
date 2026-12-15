@@ -3,7 +3,7 @@ import {imageSrc} from './images.js?v=img-2';
 import {sideIntents} from './intents.js?v=intent-1';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf, ARCHIVE_TABS, archiveCategory} from './core.js?v=cat-1-s-a-x-t-e';
+import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf, ARCHIVE_TABS, archiveCategory} from './core.js?v=cat-1-s-a-x-t-e-h';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
@@ -328,7 +328,8 @@ export function profilePage(state,player) {
   const statOf=entry=>entry?ratingStats(state,entry,'rapid',entry.type==='bot'?'bot-bot':'human-human'):null;
   const fixedStat=statOf(fixedPlayer), rankedStat=statOf(rankedPlayer);
   const eloBox=(label,s,p)=>s?'<div class="elo-box'+(p.id===player.id?' current':'')+'"><span>'+label+'</span><strong>'+fmt(s.rating)+'</strong>'+pill(tier(s.rating),'violet')+'<small>Peak '+fmt(s.peak)+'</small></div>':'';
-  const recent = state.games.filter(game=>game.white.id===player.id||game.black.id===player.id).slice(-6).reverse();
+  const mine = new Set([player.id,player.rankedOf,player.type==='bot'?player.id+'-ranked':null].filter(Boolean));
+  const recent = state.games.filter(game=>mine.has(game.white.id)||mine.has(game.black.id)).slice(-60).reverse();
   return pageHead(player.name,flag(player.country)+' '+countryName(player.country)+' · '+(player.engine?'AI':'Player'),player.sharedOnly?'':btn('edit-player','Edit profile','settings','soft','data-id="'+esc(player.id)+'"')+(player.public?'':btn('delete-player','Delete character','trash-2','soft','data-id="'+esc(player.id)+'"')))+
     (canPublish(player)?'<section class="card section-card"><h2>Community roster</h2><p>'+
       (player.public?'This character is visible to other players.':'Publish this character so other players can see and use it.')+'</p>'+
@@ -337,7 +338,7 @@ export function profilePage(state,player) {
     '<div class="elo-pair">'+eloBox('Fixed Elo',fixedStat,fixedPlayer)+eloBox(rankedEloLocked(rankedPlayer)?'Ranked Elo (Locked)':'Ranked Elo',rankedStat,rankedPlayer)+'</div>'+
     '<div class="stat-set"><div>Rapid wins<strong>'+stat.wins+'</strong></div><div>Rapid losses<strong>'+stat.losses+'</strong></div><div>Rapid draws<strong>'+stat.draws+'</strong></div><div>Rapid games<strong>'+stat.games+'</strong></div></div><p class="note">'+(player.fixed?'Viewing the Fixed version · ':player.rankedOf?'Viewing the Ranked version · ':stat.rated<10?'Provisional rating · ':'')+'W–L–D in this pool'+(player.type==='bot'?' · Configuration v'+player.version:'')+'</p></section>'+
     (rankedStat?'<section class="card section-card"><h2>Ranked rating history</h2>'+ratingGraph([rankedPlayer.start,...rankedStat.progress],'rating-chart','Ranked rating changes')+'</section>':'')+
-    '<section class="card section-card"><h2>Recent matches</h2>'+(recent.length?historyRows(recent):empty('archive','No games yet','Completed matches for this player will appear here.'))+'</section>';
+    '<section class="card section-card"><h2>Match History</h2>'+(recent.length?'<div class="match-history-list">'+historyRows(recent)+'</div>':empty('archive','No games yet','Completed matches for this player will appear here.'))+'</section>';
 }
 export function creatorForm(player = null) {
   const fields = player || {name:'',nickname:'',country:'XX',start:1200,style:'Balanced',bio:'',color:'#754bec',attrs:{}};
