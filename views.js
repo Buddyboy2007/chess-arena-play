@@ -266,14 +266,20 @@ export function playersPage(state, ui) {
 }
 export function profilePage(state,player) {
   const stat = ratingStats(state,player,'rapid',player.type==='bot'?'bot-bot':'human-human');
+  const fixedPlayer=player.fixed?player:player.rankedOf?state.players.find(entry=>entry.id===player.rankedOf):null;
+  const rankedPlayer=player.rankedOf?player:player.fixed?state.players.find(entry=>entry.rankedOf===player.id):(player.type==='human'?player:null);
+  const statOf=entry=>entry?ratingStats(state,entry,'rapid',entry.type==='bot'?'bot-bot':'human-human'):null;
+  const fixedStat=statOf(fixedPlayer), rankedStat=statOf(rankedPlayer);
+  const eloBox=(label,s,p)=>s?'<div class="elo-box'+(p.id===player.id?' current':'')+'"><span>'+label+'</span><strong>'+fmt(s.rating)+'</strong>'+pill(tier(s.rating),'violet')+'<small>Peak '+fmt(s.peak)+'</small></div>':'';
   const recent = state.games.filter(game=>game.white.id===player.id||game.black.id===player.id).slice(-6).reverse();
   return pageHead(player.name,flag(player.country)+' '+countryName(player.country)+' · '+(player.type==='bot'?'Arena bot':'Human'),player.sharedOnly?'':btn('edit-player','Edit profile','settings','soft','data-id="'+esc(player.id)+'"'))+
     (canPublish(player)?'<section class="card section-card"><h2>Community roster</h2><p>'+
       (player.public?'This character is visible to other players.':'Publish this character so other players can see and use it.')+'</p>'+
       btn(player.public?'unpublish-player':'publish-player',player.public?'Remove from community':'Publish character',player.public?null:'upload','soft','data-id="'+esc(player.id)+'"')+'</section>':'')+
     '<section class="card section-card"><div class="profile-line">'+avatar(player,'big')+'<div><h2>'+esc(player.nickname || player.name)+'</h2><p>'+esc(player.bio || player.style)+'</p></div>'+pill(tier(stat.rating),'violet')+'</div>'+
-    '<div class="stat-set"><div>Rapid Elo<strong>'+fmt(stat.rating)+'</strong></div><div>Peak Rapid Elo<strong>'+fmt(stat.peak)+'</strong></div><div>Rapid wins<strong>'+stat.wins+'</strong></div><div>Rapid games<strong>'+stat.games+'</strong></div></div><p class="note">'+(player.fixed?'Fixed Elo · ':player.rankedOf?'Ranked · ':stat.rated<10?'Provisional rating · ':'')+stat.losses+' losses · '+stat.draws+' draws in this pool'+(player.type==='bot'?' · Configuration v'+player.version:'')+'</p></section>'+
-    '<section class="card section-card"><h2>Rapid rating history</h2>'+ratingGraph([player.start,...stat.progress],'rating-chart','Rapid rating changes')+'</section>'+
+    '<div class="elo-pair">'+eloBox('Fixed Elo',fixedStat,fixedPlayer)+eloBox('Ranked Elo',rankedStat,rankedPlayer)+'</div>'+
+    '<div class="stat-set"><div>Rapid wins<strong>'+stat.wins+'</strong></div><div>Rapid losses<strong>'+stat.losses+'</strong></div><div>Rapid draws<strong>'+stat.draws+'</strong></div><div>Rapid games<strong>'+stat.games+'</strong></div></div><p class="note">'+(player.fixed?'Viewing the Fixed version · ':player.rankedOf?'Viewing the Ranked version · ':stat.rated<10?'Provisional rating · ':'')+'W–L–D in this pool'+(player.type==='bot'?' · Configuration v'+player.version:'')+'</p></section>'+
+    (rankedStat?'<section class="card section-card"><h2>Ranked rating history</h2>'+ratingGraph([rankedPlayer.start,...rankedStat.progress],'rating-chart','Ranked rating changes')+'</section>':'')+
     '<section class="card section-card"><h2>Recent matches</h2>'+(recent.length?historyRows(recent):empty('archive','No games yet','Completed matches for this player will appear here.'))+'</section>';
 }
 export function creatorForm(player = null) {
