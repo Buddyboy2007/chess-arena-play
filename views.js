@@ -1,7 +1,7 @@
 import {styleMeters} from './playstyles.js?v=styles-2';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {engineBios, engineOrigins, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js?v=elo-5';
+import {engineBios, engineOrigins, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js?v=elo-6';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
@@ -272,7 +272,7 @@ export function playersPage(state, ui) {
     '<div class="filters"><input data-filter="playerSearch" type="search" aria-label="Search players" placeholder="Search name, country or style" value="'+esc(ui.playerSearch)+'"></div>'+
     (players.length?'<div class="grid-cards">'+players.map(player=>{
       const stat = ratingStats(state,player,'rapid',player.type==='bot'?'bot-bot':'human-human');
-      return '<a href="#players/'+esc(player.id)+'" class="card person-card"><div class="player-bar">'+avatar(player,'big')+'<div class="player-copy"><strong>'+esc(player.name)+'</strong><div class="player-meta">'+flag(player.country)+' '+esc(countryName(player.country))+' · '+fmt(stat.rating)+' Elo</div></div></div><p>'+esc(player.bio || engineBios[player.id] || player.style)+(engineOrigins[player.id]?'<p class="muted"><strong>Origin:</strong> '+esc(engineOrigins[player.id])+'</p>':'')+'</p><div>'+pill(player.fixed?'Fixed Elo':player.rankedOf?'Ranked':player.public?'Community':'Rapid pool','violet')+' '+pill(tier(stat.rating))+'</div></a>';
+      return '<a href="#players/'+esc(player.id)+'" class="card person-card"><div class="player-bar">'+avatar(player,'big')+'<div class="player-copy"><strong>'+esc(player.name)+'</strong><div class="player-meta">'+flag(player.country)+' '+esc(countryName(player.country))+' · '+fmt(stat.rating)+' Elo</div></div></div><p>'+esc(player.bio || player.style)+'</p><div>'+pill(player.fixed?'Fixed Elo':player.rankedOf?'Ranked':player.public?'Community':'Rapid pool','violet')+' '+pill(tier(stat.rating))+'</div></a>';
     }).join('')+'</div>':empty('search','No matching players','Try another name, country, or style.'));
 }
 export function profilePage(state,player) {
@@ -287,7 +287,7 @@ export function profilePage(state,player) {
     (canPublish(player)?'<section class="card section-card"><h2>Community roster</h2><p>'+
       (player.public?'This character is visible to other players.':'Publish this character so other players can see and use it.')+'</p>'+
       btn(player.public?'unpublish-player':'publish-player',player.public?'Remove from community':'Publish character',player.public?null:'upload','soft','data-id="'+esc(player.id)+'"')+'</section>':'')+
-    '<section class="card section-card"><div class="profile-line">'+avatar(player,'big')+'<div><h2>'+esc(player.nickname || player.name)+'</h2><p>'+esc(player.bio || player.style)+'</p></div>'+pill(tier(stat.rating),'violet')+'</div>'+
+    '<section class="card section-card"><div class="profile-line">'+avatar(player,'big')+'<div><h2>'+esc(player.nickname || player.name)+'</h2><p>'+esc(player.bio || engineBios[player.id] || player.style)+'</p>'+(engineOrigins[player.id]?'<p class="muted"><strong>Origin:</strong> '+esc(engineOrigins[player.id])+'</p>':'')+'</div>'+pill(tier(stat.rating),'violet')+'</div>'+
     '<div class="elo-pair">'+eloBox('Fixed Elo',fixedStat,fixedPlayer)+eloBox('Ranked Elo',rankedStat,rankedPlayer)+'</div>'+
     '<div class="stat-set"><div>Rapid wins<strong>'+stat.wins+'</strong></div><div>Rapid losses<strong>'+stat.losses+'</strong></div><div>Rapid draws<strong>'+stat.draws+'</strong></div><div>Rapid games<strong>'+stat.games+'</strong></div></div><p class="note">'+(player.fixed?'Viewing the Fixed version · ':player.rankedOf?'Viewing the Ranked version · ':stat.rated<10?'Provisional rating · ':'')+'W–L–D in this pool'+(player.type==='bot'?' · Configuration v'+player.version:'')+'</p></section>'+
     (rankedStat?'<section class="card section-card"><h2>Ranked rating history</h2>'+ratingGraph([rankedPlayer.start,...rankedStat.progress],'rating-chart','Ranked rating changes')+'</section>':'')+
