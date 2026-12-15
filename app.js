@@ -2,7 +2,7 @@ import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initia
   terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite } from './core.js?v=elo-7';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js?v=live-18';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml } from './views.js?v=live-20';
 import { newGame } from './core.js?v=elo-7';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-3';
@@ -211,7 +211,7 @@ function renderWatchRoom() {
   const area=root.querySelector('#watch-room');
   if (!area || !watchRoom) return;
   const activeTab=area.contains(document.activeElement)?document.activeElement.dataset.index:null;
-  watchHtml=watchRoomView(watchRoom.matches,watchIndex,state.palette);
+  watchHtml=watchRoomView(watchRoom.matches,watchIndex,state.palette,state.live);
   area.innerHTML=watchHtml;
   if (activeTab!=null) area.querySelector('[data-index="'+activeTab+'"]')?.focus({preventScroll:true});
 }
@@ -1114,3 +1114,15 @@ if (!state.live.result && state.live.turnStarted!==null) {tick();scheduleAI();}
 else if (state.job?.running) advanceJob();
 setTimeout(keepRunning,2500);
 setInterval(()=>{if (!document.hidden) keepRunning();},15000);
+
+// The championship card repaints the moment its game changes (not on the 5 s cadence).
+let liveSig='';
+setInterval(()=>{
+  if (route!=='arena'||document.hidden) return;
+  const el=root.querySelector('#watch-live'), g=state.live;
+  if (!el||!g) return;
+  const sig=g.id+':'+g.moves.length+':'+(g.result||'');
+  if (sig===liveSig) return;
+  liveSig=sig;
+  el.outerHTML=liveCardHtml(g,state.palette);
+},500);

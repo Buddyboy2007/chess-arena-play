@@ -230,21 +230,23 @@ export function matchPage(state, ui, game, rules, page) {
     (page==='arena'?'<section id="watch-room" class="card section-card watch-room" aria-label="Live AI matches"></section>':'')+
     (readOnly?'':'<div class="dashboard-row">'+jump('Simulation queue','Run a series of AI matches','zap','simulate')+jump('Create a player','Design an AI personality','wand-sparkles','go-create')+jump('Match history','Replay completed games','archive','go-history')+'</div>');
 }
-export function watchRoomView(matches, active, palette) {
+export function watchRoomView(matches, active, palette, live) {
   if (!matches.some(match=>match.game)) return '<h2>Live AI matches</h2><p>Preparing matches…</p>';
   const records=matches.records||{};
   const recordText=id=>{const r=records[id];return r?' · '+r.wins+'W '+r.losses+'L '+r.draws+'D live':'';};
-  const playerLine=(player,side)=>'<div class="watch-player">'+avatar(player)+'<div><strong>'+esc(player.name)+' '+flag(player.country)+'</strong><p>'+side+' · '+fmt(matches.ratings?.[player.id]?.elo ?? player.start)+' Elo · Ranked'+recordText(player.id)+'</p></div></div>';
-  const cards=matches.map(({game,index})=>{
+  const playerLine=(player,side)=>'<div class="watch-player">'+avatar(player)+'<div><strong>'+esc(player.name)+' '+flag(player.country)+'</strong><p>'+side+' · '+fmt(matches.ratings?.[player.id]?.elo ?? player.start)+' Elo · '+(player.fixed?'Fixed':'Ranked')+recordText(player.id)+'</p></div></div>';
+  const card=(game,index,label,attrs='')=>{
     if (!game) return '<article class="watch-card"><p>Preparing match…</p></article>';
     const position=shownGame(game,{});
-    return '<article class="watch-card" aria-label="Live match '+(index+1)+'"><div class="watch-card-head"><span class="watch-status">'+(game.result?'Finished':'● Live')+'</span><strong>'+esc(game.white.name+' vs. '+game.black.name)+'</strong></div>'+
+    return '<article class="watch-card" '+attrs+' aria-label="'+label+'"><div class="watch-card-head"><span class="watch-status">'+(game.result?'Finished':'● Live')+'</span><strong>'+esc(game.white.name+' vs. '+game.black.name)+'</strong></div>'+
       '<div class="watch-board">'+boardView({},position,palette,false,true)+'</div>'+
       '<div class="watch-info">'+playerLine(game.black,'Player 2')+playerLine(game.white,'Player 1')+
       '<p class="watch-last">'+(game.result?esc(game.result+' · '+game.reason):
         (position.board.turn()==='w'?'White':'Black')+' to move · '+esc(game.moves.at(-1)?.san||'Starting position'))+'</p></div></article>';
-  }).join('');
-  return '<div class="watch-heading"><h2>Live AI matches</h2><p>Three ranked games play around the clock, whether or not anyone is watching.</p></div><div class="watch-grid">'+cards+'</div>';
+  };
+  const liveOk=live&&live.white.type==='bot'&&live.black.type==='bot';
+  const cards=matches.map(({game,index})=>card(game,index,'Live match '+(index+1))).join('')+(liveOk?card(live,3,'Championship match','id="watch-live"'):'');
+  return '<div class="watch-heading"><h2>Live AI matches</h2><p>Three ranked games play around the clock, plus the current championship match in real time.</p></div><div class="watch-grid">'+cards+'</div>';
 }
 function simulationCard(state) {
   const job = state.job;
@@ -393,3 +395,5 @@ export function settingsPage(state) {
     '<section class="card section-card"><h2>Source code</h2><p>Open the project repository for the source files and hosting instructions.</p><a class="button" style="margin-top:9px" href="'+repository+'" target="_blank" rel="noopener noreferrer">'+symbol('github')+' GitHub repository</a></section>';
 }
 export {repository};
+
+export function liveCardHtml(live, palette) { return watchRoomView([{game:live,index:0}],0,palette,null).match(/<article class="watch-card".*?<\/article>/s)?.[0].replace('aria-label="Live match 1"','id="watch-live" aria-label="Championship match"')||''; }
