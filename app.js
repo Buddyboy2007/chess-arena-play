@@ -2,7 +2,7 @@ import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initia
   terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, tier, poolFor} from './core.js?v=elo-12';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-42';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-43';
 import { newGame } from './core.js?v=elo-12';
 import {starterImages} from './starter-images.js?v=1';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
@@ -1166,6 +1166,17 @@ const actions = {
   'close-dialog':()=>dialog.close(),
   'edit-player':el=>{const player=playerById(el.dataset.id);if (player && !player.sharedOnly) modal('Edit '+player.name,creatorForm(player));},
   'publish-player':el=>publishProfile(el,true),
+  'delete-player':el=>{
+    const player=playerById(el.dataset.id);
+    if (!player || player.sharedOnly || player.public || player.publishKey) return;
+    const base=player.rankedOf?playerById(player.rankedOf):player;
+    if (base?.public || base?.publishKey) return toast('Remove it from the community first.');
+    if (!confirm('Delete '+(base||player).name+' and its Ranked version? Past games stay in the history.')) return;
+    for (const entry of state.players) if (entry.id===(base||player).id || entry.rankedOf===(base||player).id) entry.archived=true;
+    save();
+    toast('Character deleted');
+    go('players');
+  },
   'unpublish-player':el=>publishProfile(el,false),
   'random-color':el=>{const form=el.closest('form');form.elements.color.value=randomColor();updatePreview(form);},
   'suggest':suggest,

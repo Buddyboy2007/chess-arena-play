@@ -330,7 +330,7 @@ export function profilePage(state,player) {
   const fixedStat=statOf(fixedPlayer), rankedStat=statOf(rankedPlayer);
   const eloBox=(label,s,p)=>s?'<div class="elo-box'+(p.id===player.id?' current':'')+'"><span>'+label+'</span><strong>'+fmt(s.rating)+'</strong>'+pill(tier(s.rating),'violet')+'<small>Peak '+fmt(s.peak)+'</small></div>':'';
   const recent = state.games.filter(game=>game.white.id===player.id||game.black.id===player.id).slice(-6).reverse();
-  return pageHead(player.name,flag(player.country)+' '+countryName(player.country)+' · '+(player.engine?'AI':'Player'),player.sharedOnly?'':btn('edit-player','Edit profile','settings','soft','data-id="'+esc(player.id)+'"'))+
+  return pageHead(player.name,flag(player.country)+' '+countryName(player.country)+' · '+(player.engine?'AI':'Player'),player.sharedOnly?'':btn('edit-player','Edit profile','settings','soft','data-id="'+esc(player.id)+'"')+(player.public||player.publishKey?'':btn('delete-player','Delete character','trash-2','soft','data-id="'+esc(player.id)+'"')))+
     (canPublish(player)?'<section class="card section-card"><h2>Community roster</h2><p>'+
       (player.public?'This character is visible to other players.':'Publish this character so other players can see and use it.')+'</p>'+
       btn(player.public?'unpublish-player':'publish-player',player.public?'Remove from community':'Publish character',player.public?null:'upload','soft','data-id="'+esc(player.id)+'"')+'</section>':'')+
