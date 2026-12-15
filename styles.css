@@ -477,3 +477,9 @@ dialog.game-over::backdrop{background:transparent}
 @keyframes wordShow{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}10%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}18%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0}}
 .board .square-cell.last{overflow:visible}
 @media (prefers-reduced-motion:reduce){.square-cell>.pulse{animation:none;opacity:0}.square-cell>.pword{animation:none}}
+
+/* Grade word sits just above the landing square; no pulse. */
+.square-cell>.pulse{display:none}
+.square-cell>.pword{top:auto;bottom:100%;margin-bottom:2px;transform:translate(-50%,0);animation:wordUp 3.4s ease-out forwards}
+@keyframes wordUp{0%{opacity:0;transform:translate(-50%,6px) scale(.6)}10%{opacity:1;transform:translate(-50%,0) scale(1.1)}18%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0}}
+.board{overflow:visible}

@@ -3,7 +3,7 @@ import {imageSrc} from './images.js?v=img-2';
 import {sideIntents} from './intents.js?v=intent-1';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf, ARCHIVE_TABS, archiveCategory, matchDiff, scoutReport} from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r-s-u';
+import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf, ARCHIVE_TABS, archiveCategory, matchDiff, scoutReport} from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r-s-u-w';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
@@ -118,7 +118,7 @@ function boardView(ui, display, palette, humanTurn, watch = false, boardLabel = 
       if (destinations.has(square)) cls.push('legal');
       if (piece?.type==='k' && piece?.color===board.turn() && board.isCheck()) cls.push('check');
       const label = square+(piece?' '+(piece.color==='w'?'White':'Black')+' '+names[piece.type]:'');
-      const marker = move?.to===square && move.grade ? gradeTag(move.grade,true)+'<i class="pulse pw-'+move.grade+'"></i><span class="pword pw-'+move.grade+'">'+esc(gradeLabels[move.grade][0])+'</span>' : '';
+      const marker = move?.to===square && move.grade ? gradeTag(move.grade,true)+'<span class="pword pw-'+move.grade+'">'+esc(gradeLabels[move.grade][0])+'</span>' : '';
       const contents=(piece?'<img src="'+asset('pieces/'+piece.color+piece.type.toUpperCase()+'.png')+'" alt="" draggable="false">':'')+
         marker+(x===0?'<b class="coord-rank">'+rank+'</b>':'')+(y===7?'<b class="coord-file">'+file+'</b>':'');
       cells.push(watch?'<div class="'+cls.join(' ')+'" title="'+label+'">'+contents+'</div>':
