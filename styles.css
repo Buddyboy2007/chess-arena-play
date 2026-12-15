@@ -398,3 +398,7 @@ dialog.game-over .dialog-head .icon-btn{position:absolute;right:10px;top:12px;ba
 .seat-preview{min-height:96px;font-size:16px}.seat-preview strong{font-size:18px}
 .seat-art .avatar.big{width:72px;height:72px}
 .seat-record{font-size:14px}.seat-stats{gap:10px;margin-top:6px}.seat-stat{font-size:12px;gap:3px}.seat-stat i{height:6px}
+
+.dl-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:9px;background:var(--green,#81b64c);color:#fff;font-weight:700;font-size:13px;text-decoration:none;white-space:nowrap}
+.dl-btn:hover{filter:brightness(1.1)}.dl-btn svg{width:16px;height:16px}
+@media(max-width:760px){.dl-btn span{display:none}.dl-btn{padding:0 9px}}

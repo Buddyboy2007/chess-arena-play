@@ -69,7 +69,7 @@ export function shell(route, state, ui, view) {
     nav.map(([title,links])=>'<div class="nav-group"><div class="nav-caption">'+title+'</div>'+links.map(navLink).join('')+'</div>').join('')+
     '<div class="sidebar-end">'+navLink(['settings','Settings','settings'])+'<div class="sidebar-foot"><span class="status-dot"></span><span>Local workspace</span></div></div></aside>'+
     '<div class="content"><header class="topbar"><div class="topgroup">'+iconBtn('sidebar','Toggle navigation','panel-left','aria-expanded="'+(!ui.compact || ui.mobile)+'"')+'<span class="topdiv"></span><span class="crumb">'+heading+'</span></div>'+
-    '<div class="topgroup right"><a class="icon-btn" href="'+repository+'" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository" title="GitHub repository">'+symbol('github')+'</a>'+
+    '<div class="topgroup right"><a class="dl-btn" href="'+repository+'/releases/latest/download/ChessBrawl-1.0.0-win.exe" title="Download for Windows">'+symbol('download')+'<span>Windows</span></a><a class="dl-btn" href="'+repository+'/releases/latest/download/ChessBrawl-1.0.0-linux.AppImage" title="Download for Linux">'+symbol('download')+'<span>Linux</span></a><a class="icon-btn" href="'+repository+'" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository" title="GitHub repository">'+symbol('github')+'</a>'+
     iconBtn('theme',state.theme==='light'?'Switch to dark theme':'Switch to light theme',state.theme==='light'?'moon':'sun')+'<span class="topdiv"></span><a href="#settings" aria-label="Local workspace settings" title="Local workspace settings">'+avatar(state.players.find(player=>player.id==='local'),'tiny')+'</a></div></header>'+
     '<main id="main" tabindex="-1">'+view+'</main></div></div>';
 }

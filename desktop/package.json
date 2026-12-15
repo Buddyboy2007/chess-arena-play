@@ -1,0 +1,20 @@
+{
+  "name": "chessbrawl",
+  "productName": "ChessBrawl",
+  "version": "1.0.0",
+  "description": "ChessBrawl AI Arena — desktop edition",
+  "main": "main.js",
+  "author": "ChessBrawl",
+  "license": "MIT",
+  "scripts": {"start": "electron ."},
+  "build": {
+    "appId": "com.chessbrawl.arena",
+    "productName": "ChessBrawl",
+    "directories": {"output": "dist"},
+    "files": ["main.js", "site/**/*"],
+    "linux": {"target": ["AppImage"], "category": "Game", "icon": "icon.png"},
+    "win": {"target": ["portable"], "icon": "icon.png"},
+    "artifactName": "ChessBrawl-${version}-${os}.${ext}"
+  },
+  "devDependencies": {"electron": "^33.0.0", "electron-builder": "^25.1.8"}
+}
