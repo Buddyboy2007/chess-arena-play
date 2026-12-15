@@ -380,3 +380,12 @@ dialog.game-over .dialog-head .icon-btn{position:absolute;right:10px;top:12px;ba
 @keyframes pick-glow{50%{box-shadow:0 0 26px 8px color-mix(in srgb,var(--pc) 85%,transparent)}}
 @media (max-width:560px){.pick-previews{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.pick-art,.pick-art .avatar.big{animation:none}}
+
+.seat-preview{min-height:64px}
+.seat-art{flex:none;animation:pick-float 2.6s ease-in-out infinite}
+.seat-art .avatar.big{width:46px;height:46px;outline:3px solid var(--pc);box-shadow:0 0 14px 3px color-mix(in srgb,var(--pc) 70%,transparent);animation:pick-glow 2.6s ease-in-out infinite}
+.seat-record{font-size:11px;color:var(--muted);margin-top:1px}
+.seat-stats{display:flex;gap:6px;margin-top:3px}
+.seat-stat{flex:1;display:grid;gap:1px;font-size:9px;color:var(--muted);min-width:0}.seat-stat em{font-style:normal;text-transform:uppercase;letter-spacing:.04em}
+.seat-stat i{height:4px;border-radius:9px;background:var(--line);overflow:hidden}.seat-stat b{display:block;height:100%;background:var(--pc)}
+@media (prefers-reduced-motion:reduce){.seat-art,.seat-art .avatar.big{animation:none}}

@@ -1,4 +1,4 @@
-import {styleMeters} from './playstyles.js?v=styles-2';
+import {styleMeters,attributesForStyle} from './playstyles.js?v=styles-2';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
 import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js?v=elo-8';
@@ -120,9 +120,14 @@ function seatBar(state, game, color, board, bottom = false) {
   const rating = game.changes?.[player.id]?.before ?? ratingStats(state,player,game.control,poolFor(game)).rating;
   const turn = !game.result && board.turn()===color;
   const time = turn ? remaining(game,color) : game.clocks[color];
-  return '<div class="player-bar '+(bottom?'bottom':'')+'">'+avatar(player)+'<div class="player-copy"><strong>'+
+  const col = /^#[0-9a-f]{6}$/i.test(player.color) ? player.color : '#754bec';
+  const stats = ratingStats(state,player,null,null);
+  const attrs = player.attrs || attributesForStyle(player.style);
+  const mini = styleMeters(player.style).map(({key,label,value})=>{const n=Math.round(attrs[key]??value);return '<span class="seat-stat" title="'+esc(label)+' '+n+'"><em>'+esc(label.split(' ')[0].slice(0,3))+'</em><i><b style="width:'+n+'%"></b></i></span>';}).join('');
+  return '<div class="player-bar seat-preview '+(bottom?'bottom':'')+'" style="--pc:'+col+'"><span class="seat-art">'+avatar(player,'big')+'</span><div class="player-copy"><strong>'+
     '<span class="name">'+esc(player.name)+'</span><span class="flag" title="'+esc(countryName(player.country))+'">'+flag(player.country)+'</span></strong>'+
-    '<div class="player-meta">'+(player.engine?(player.llm?'AI · LLM':'AI · CPU'):player.type==='bot'?'Chess Bot':'Human')+' <span aria-hidden="true">·</span> '+fmt(rating)+' Elo'+(player.fixed?' · Fixed':player.rankedOf?' · Ranked':'')+'</div></div>'+
+    '<div class="player-meta">'+(player.engine?(player.llm?'AI · LLM':'AI · CPU'):player.type==='bot'?'Chess Bot':'Human')+' <span aria-hidden="true">·</span> '+esc(player.style||'Balanced')+' · '+esc(tier(Math.round(rating)))+' · '+fmt(rating)+' Elo'+(player.fixed?' · Fixed':player.rankedOf?' · Ranked':'')+'</div>'+
+    '<div class="seat-record">'+stats.wins+'W \u2013 '+stats.losses+'L \u2013 '+stats.draws+'D</div><div class="seat-stats">'+mini+'</div></div>'+
     '<time data-clock="'+color+'" class="clock '+(turn?'active ':'')+(time!==null&&time<15000?'low':'')+'">'+clockText(time)+'</time></div>';
 }
 function gradeTag(grade, compact = false) {
