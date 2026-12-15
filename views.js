@@ -146,7 +146,7 @@ function seatBar(state, game, color, board, bottom = false) {
   const mini = styleMeters(player.style).map(({key,label,value})=>{const n=Math.round(attrs[key]??value);return '<span class="seat-stat" title="'+esc(label)+' '+n+'"><em>'+esc(label.split(' ')[0].slice(0,3))+'</em><i><b style="width:'+n+'%"></b></i></span>';}).join('');
   return '<div class="player-bar seat-preview '+(bottom?'bottom':'')+'" style="--pc:'+col+'"><span class="seat-art">'+avatar(player,'big')+'</span><div class="player-copy"><strong>'+
     '<span class="name">'+esc(player.name)+'</span><span class="flag" title="'+esc(countryName(player.country))+'">'+flag(player.country)+'</span></strong>'+
-    '<div class="player-meta">'+(player.engine?(player.llm?'AI · LLM':'AI · CPU'):player.type==='bot'?'Chess Bot':'Human')+' <span aria-hidden="true">·</span> '+esc(player.style||'Balanced')+' · '+esc(tier(Math.round(rating)))+' · '+fmt(rating)+' Elo'+(player.fixed?' · Fixed':player.rankedOf?' · Ranked':'')+'</div>'+
+    '<div class="player-meta">'+(player.engine?(player.llm?'AI · LLM':'AI · CPU'):'Player')+' <span aria-hidden="true">·</span> '+esc(player.style||'Balanced')+' · '+esc(tier(Math.round(rating)))+' · '+fmt(rating)+' Elo'+(player.fixed?' · Fixed':player.rankedOf?' · Ranked':'')+'</div>'+
     '<div class="seat-record">'+stats.wins+'W \u2013 '+stats.losses+'L \u2013 '+stats.draws+'D</div><div class="seat-stats">'+mini+'</div></div>'+
     '<time data-clock="'+color+'" class="clock '+(turn?'active ':'')+(time!==null&&time<15000?'low':'')+'">'+clockText(time)+'</time></div>';
 }
@@ -330,7 +330,7 @@ export function profilePage(state,player) {
   const fixedStat=statOf(fixedPlayer), rankedStat=statOf(rankedPlayer);
   const eloBox=(label,s,p)=>s?'<div class="elo-box'+(p.id===player.id?' current':'')+'"><span>'+label+'</span><strong>'+fmt(s.rating)+'</strong>'+pill(tier(s.rating),'violet')+'<small>Peak '+fmt(s.peak)+'</small></div>':'';
   const recent = state.games.filter(game=>game.white.id===player.id||game.black.id===player.id).slice(-6).reverse();
-  return pageHead(player.name,flag(player.country)+' '+countryName(player.country)+' · '+(player.engine?'AI':player.type==='bot'?'Chess Bot':'Human'),player.sharedOnly?'':btn('edit-player','Edit profile','settings','soft','data-id="'+esc(player.id)+'"'))+
+  return pageHead(player.name,flag(player.country)+' '+countryName(player.country)+' · '+(player.engine?'AI':'Player'),player.sharedOnly?'':btn('edit-player','Edit profile','settings','soft','data-id="'+esc(player.id)+'"'))+
     (canPublish(player)?'<section class="card section-card"><h2>Community roster</h2><p>'+
       (player.public?'This character is visible to other players.':'Publish this character so other players can see and use it.')+'</p>'+
       btn(player.public?'unpublish-player':'publish-player',player.public?'Remove from community':'Publish character',player.public?null:'upload','soft','data-id="'+esc(player.id)+'"')+'</section>':'')+
