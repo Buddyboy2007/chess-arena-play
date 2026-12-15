@@ -1,9 +1,9 @@
 import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
-  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, rankedEloLocked, rankedEloOverride, tier, poolFor} from './core.js?v=greenimp-781';
+  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, rankedEloLocked, rankedEloOverride, tier, poolFor} from './core.js?v=cat-1';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, rivalPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=greenimp-781';
-import { newGame } from './core.js?v=greenimp-781';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, rivalPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=cat-1';
+import { newGame } from './core.js?v=cat-1';
 import {starterImages} from './starter-images.js?v=1';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-5';
@@ -63,7 +63,7 @@ const SPEEDRUN=100;
 const speedrunning=game=>speedOn && game.white.type==='bot' && game.black.type==='bot';
 let autoMain=localStorage.getItem('chess-arena-auto')!=='off';
 const autoModes=['players','ai','both'];
-const autoMode=()=>{const mode=localStorage.getItem('chess-arena-mode');return autoModes.includes(mode)?mode:'both';};
+const autoMode=()=>'both';
 let pending = 0;
 let timer = 0;
 let worker;
@@ -881,7 +881,15 @@ function newMatch(isPlay) {
     '<label>Starting position <span class="small muted">Optional FEN</span><input name="fen" spellcheck="false" placeholder="Standard starting position"></label>'+
     (!state.live.result && state.live.moves.length && state.live.id!=='arena-demo'?'<p class="note">Starting a match replaces the unfinished board.</p>':'')+cancelFooter('Start match')+'</form>');
   const form=dialog.querySelector('form[data-form=match]');
-  if (form) updatePicks(form);
+  if (form) {if (!isPlay) restrictOpponents(form,players);updatePicks(form);}
+}
+// Engines only meet engines, Melee characters only meet Melee characters, everyone else meets everyone else.
+const categoryOf=player=>!player?'':(player.melee||String(player.rankedOf||player.id).startsWith('melee-'))?'melee':(player.engine||state.players.find(base=>base.id===player.rankedOf)?.engine)?'engine':'players';
+function restrictOpponents(form,players) {
+  const kind=categoryOf(playerById(form.white.value));
+  const same=players.filter(player=>categoryOf(player)===kind&&player.id!==form.white.value);
+  const keep=same.find(player=>player.id===form.black.value)||same[0];
+  form.black.innerHTML=playerOptions(same,keep?.id);
 }
 function pickCard(player) {
   if (!player) return '';
@@ -1244,7 +1252,10 @@ document.addEventListener('input',event=>{
 });
 document.addEventListener('change',async event=>{
   const target=event.target;
-  if (target.matches('form[data-form=match] select[name=white], form[data-form=match] select[name=black]')) updatePicks(target.form);
+  if (target.matches('form[data-form=match] select[name=white], form[data-form=match] select[name=black]')) {
+    if (target.form.dataset.page==='arena' && target.name==='white') restrictOpponents(target.form,matchPlayers(target.form.rated.checked));
+    updatePicks(target.form);
+  }
   if (target.matches('select[data-rival]')) {ui.rivalId=target.value;render();return;}
   if (target.matches('form[data-form=match] input[name=rated]')) {
     const form=target.form, players=matchPlayers(target.checked), bots=players.filter(player=>player.type==='bot');
@@ -1253,7 +1264,7 @@ document.addEventListener('change',async event=>{
       const match=players.find(player=>player.id.replace(/-ranked$/,'')===old)||players.find(player=>player.id===fallback);
       select.innerHTML=playerOptions(players,match?.id);
     };
-    pick(form.white,bots[0]?.id); pick(form.black,bots[1]?.id); updatePicks(form);
+    pick(form.white,bots[0]?.id); pick(form.black,bots[1]?.id); if (form.dataset.page==='arena') restrictOpponents(form,players); updatePicks(form);
   }
   if (target.matches('select[data-filter]')) {ui[target.dataset.filter]=target.value;render();}
   if (target.matches('select[data-setting]')) {state[target.dataset.setting]=target.dataset.setting==='speed'?Number(target.value):target.value;save();render();}

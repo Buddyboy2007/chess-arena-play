@@ -3,7 +3,7 @@ import {imageSrc} from './images.js?v=img-2';
 import {sideIntents} from './intents.js?v=intent-1';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf} from './core.js?v=greenimp-781';
+import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf} from './core.js?v=cat-1';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
@@ -255,7 +255,6 @@ export function matchPage(state, ui, game, rules, page) {
   const status = game.result?'Completed':running?'In progress':game.moves.length?'Paused':'Ready';
   return pageHead(title,subtitle,topAction)+'<div class="match-grid"><section class="card board-card '+(ui.zoom?'zoomed':'')+'">'+
     '<div class="board-meta"><strong>'+symbol(isBots?'swords':'user')+' '+(isBots?'AI vs AI':game.white.type===game.black.type?'Local two-player':'Human vs AI')+'</strong><div>'+
-    (page==='arena'?'<span class="seg auto-mode" role="group" aria-label="Choose Auto"><span class="seg-label">Choose Auto</span>'+[['players','Players','Chessbots and created characters play ranked matches'],['ai','AI','Chess engines play each other'],['both','Both','Alternate players, Melee characters and fixed matches']].map(([id,label,tip])=>'<button type="button" class="button '+((state.autoMode||'both')===id?'primary':'soft')+'" data-action="auto-mode" data-mode="'+id+'" aria-pressed="'+((state.autoMode||'both')===id)+'" title="'+tip+'">'+label+'</button>').join('')+'</span> ':'')+
     (page==='arena'?'<button type="button" class="button '+(state.speedrun?'primary':'soft')+' auto-toggle" data-action="toggle-speedrun" aria-pressed="'+!!state.speedrun+'" title="Bot matches play at 100x speed until you switch this off.">Speedrun: '+(state.speedrun?'On':'Off')+'</button> <button type="button" class="button '+(state.autoMain!==false?'primary':'soft')+' auto-toggle" data-action="toggle-auto-main" aria-pressed="'+(state.autoMain!==false)+'" title="On: when this match ends, another ranked match with a similar Elo starts, forever. Off: stop after this match.">Auto: '+(state.autoMain!==false?'On':'Off')+'</button> ':'')+
     (running?'<span class="pill live"><span class="status-dot"></span>Live</span>':pill(status))+
     pill(presets[game.control][0]+(presets[game.control][1]===null?'':' '+(presets[game.control][1]<60?presets[game.control][1]+'s':presets[game.control][1]/60+'+'+presets[game.control][2])))+
