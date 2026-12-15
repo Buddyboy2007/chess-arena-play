@@ -38,6 +38,8 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({url}) => {shell.openExternal(url);return {action:'deny'};});
 }
 
+const SITE = 'https://buddyboy2007.github.io/chess-arena-play/';
+let offlineUntil = 0;
 app.whenReady().then(() => {
   // The community roster (pictures included) must be readable from the app's own origin.
   const root = path.join(__dirname, 'site');
@@ -57,9 +59,24 @@ app.whenReady().then(() => {
         return new Response(JSON.stringify({error:'The community roster is unavailable.'}), {status:502, headers:{...cors,'Content-Type':'application/json'}});
       }
     }
-    const file = path.normalize(path.join(root, decodeURIComponent(url.pathname)));
-    if (!file.startsWith(root)) return new Response('Forbidden', {status:403});
-    return net.fetch(pathToFileURL(file).toString());
+    // The app shows the live website: every file is fetched from it, so any website change reaches the app at once.
+    // The last copy is kept on disk and the bundled copy is the final fallback, so the app still opens offline.
+    const rel = decodeURIComponent(url.pathname) === '/' ? '/index.html' : decodeURIComponent(url.pathname);
+    const bundled = path.normalize(path.join(root, rel));
+    const cacheRoot = path.join(app.getPath('userData'), 'site-cache');
+    const cached = path.normalize(path.join(cacheRoot, rel));
+    if (!bundled.startsWith(root) || !cached.startsWith(cacheRoot)) return new Response('Forbidden', {status:403});
+    if (Date.now() > offlineUntil) {
+      try {
+        const reply = await net.fetch(SITE + rel.replace(/^\//, '') + url.search, {cache:'no-cache', signal:AbortSignal.timeout(4000)});
+        if (reply.ok) {
+          const body = Buffer.from(await reply.arrayBuffer());
+          try { fs.mkdirSync(path.dirname(cached), {recursive:true}); fs.writeFileSync(cached + '.tmp', body); fs.renameSync(cached + '.tmp', cached); } catch {}
+          return new Response(body, {status:200, headers:{'Content-Type':reply.headers.get('content-type') || 'application/octet-stream'}});
+        }
+      } catch { offlineUntil = Date.now() + 60000; }
+    }
+    return net.fetch(pathToFileURL(fs.existsSync(cached) ? cached : bundled).toString());
   });
   createWindow();
   setTimeout(() => checkForUpdate().catch(() => {}), 4000);
