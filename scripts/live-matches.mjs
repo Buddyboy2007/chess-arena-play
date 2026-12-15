@@ -2,7 +2,7 @@
 // State lives in data/live-matches.json; the site reads it. Run by .github/workflows/live-matches.yml.
 import {readFileSync, writeFileSync, existsSync} from 'node:fs';
 import {Chess, starterPlayers, claimable} from '../core.js';
-import {chooseMove} from '../engine.js';
+import {chooseMove, gradeMove} from '../engine.js';
 
 const FILE = new URL('../data/live-matches.json', import.meta.url);
 const RUN_MS = Number(process.env.RUN_SECONDS ?? 270) * 1000;
@@ -69,8 +69,11 @@ function step(data, match) {
   const player = roster[side];
   const choice = player && chooseMove(board.fen(), player, match.moves.length, null);
   if (!choice) return settle(data, match, '1/2-1/2', 'No move available');
+  const before = board.fen();
   const m = board.move({from:choice.from, to:choice.to, promotion:choice.promotion});
-  match.moves.push({from:m.from, to:m.to, promotion:m.promotion, san:m.san, at:Date.now()});
+  let grade;
+  try { grade = gradeMove(before, {from:m.from, to:m.to, promotion:m.promotion, san:m.san}); } catch {}
+  match.moves.push({from:m.from, to:m.to, promotion:m.promotion, san:m.san, at:Date.now(), ...(grade ? {grade} : {})});
   if (board.isCheckmate()) settle(data, match, m.color === 'w' ? '1-0' : '0-1', 'Checkmate');
   else if (board.isStalemate()) settle(data, match, '1/2-1/2', 'Stalemate');
   else if (board.isInsufficientMaterial()) settle(data, match, '1/2-1/2', 'Insufficient material');

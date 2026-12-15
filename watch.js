@@ -87,14 +87,17 @@ export function createWatchRoom(getPlayer, onChange) {
     const before=match.board.fen();
     appendMove(match.game,match.board,{from:move.from,to:move.to,promotion:move.promotion},null,0);
     const last=match.game.moves.at(-1);
-    try {last.eval=evaluate(match.board);last.grade=gradeMove(before,last);} catch {}
+    try {last.eval=evaluate(match.board);} catch {}
+    if (move.grade) last.grade=move.grade;
   }
   function advance(match) {
     const saved=match.saved;
     if (!saved || !match.game) return false;
     let changed=false;
     while (match.game.moves.length<saved.moves.length && (saved.moves[match.game.moves.length].at??0)<=playhead()) {
-      reveal(match,saved.moves[match.game.moves.length]);
+      const n=match.game.moves.length;
+      // Grades are computed by the runner; searching here would freeze the page for ~100 ms a move.
+      reveal(match,saved.moves[n]);
       changed=true;
     }
     if (saved.result && !match.game.result && match.game.moves.length===saved.moves.length) {

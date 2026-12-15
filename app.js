@@ -6,7 +6,7 @@ import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOpt
 import { newGame } from './core.js?v=elo-3';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-3';
-import {createWatchRoom} from './watch.js?v=live-4';
+import {createWatchRoom} from './watch.js?v=live-6';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-2';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js';
 
