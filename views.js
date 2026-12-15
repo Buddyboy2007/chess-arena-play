@@ -3,7 +3,7 @@ import {imageSrc} from './images.js?v=img-2';
 import {sideIntents} from './intents.js?v=intent-1';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, claimable, scoreOf} from './core.js?v=elo-13';
+import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf} from './core.js?v=ranked-lock-1';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
@@ -146,7 +146,7 @@ function seatBar(state, game, color, board, bottom = false) {
   const mini = styleMeters(player.style).map(({key,label,value})=>{const n=Math.round(attrs[key]??value);return '<span class="seat-stat" title="'+esc(label)+' '+n+'"><em>'+esc(label.split(' ')[0].slice(0,3))+'</em><i><b style="width:'+n+'%"></b></i></span>';}).join('');
   return '<div class="player-bar seat-preview '+(bottom?'bottom':'')+'" style="--pc:'+col+'"><span class="seat-art">'+avatar(player,'big')+'</span><div class="player-copy"><strong>'+
     '<span class="name">'+esc(player.name)+'</span><span class="flag" title="'+esc(countryName(player.country))+'">'+flag(player.country)+'</span></strong>'+
-    '<div class="player-meta">'+(player.engine?(player.llm?'AI · LLM':'AI · CPU'):'Player')+' <span aria-hidden="true">·</span> '+esc(player.style||'Balanced')+' · '+esc(tier(Math.round(rating)))+' · '+fmt(rating)+' Elo'+(player.fixed?' · Fixed':player.rankedOf?' · Ranked':'')+'</div>'+
+    '<div class="player-meta">'+(player.engine?(player.llm?'AI · LLM':'AI · CPU'):'Player')+' <span aria-hidden="true">·</span> '+esc(player.style||'Balanced')+' · '+esc(tier(Math.round(rating)))+' · '+fmt(rating)+' Elo'+(player.fixed?' · Fixed':rankedEloLocked(player)?' · Ranked · Locked':player.rankedOf?' · Ranked':'')+'</div>'+
     '<div class="seat-record">'+stats.wins+'W \u2013 '+stats.losses+'L \u2013 '+stats.draws+'D</div><div class="seat-stats">'+mini+'</div></div>'+
     '<time data-clock="'+color+'" class="clock '+(turn?'active ':'')+(time!==null&&time<15000?'low':'')+'">'+clockText(time)+'</time></div>';
 }
@@ -335,7 +335,7 @@ export function profilePage(state,player) {
       (player.public?'This character is visible to other players.':'Publish this character so other players can see and use it.')+'</p>'+
       btn(player.public?'unpublish-player':'publish-player',player.public?'Remove from community':'Publish character',player.public?null:'upload','soft','data-id="'+esc(player.id)+'"')+'</section>':'')+
     '<section class="card section-card"><div class="profile-line">'+avatar(player,'big')+'<div><h2>'+esc(player.nickname || player.name)+'</h2><p>'+esc(player.bio || engineBios[player.id] || player.style)+'</p>'+(engineOrigins[player.id]?'<p class="muted"><strong>Origin:</strong> '+esc(engineOrigins[player.id])+'</p>':'')+'</div>'+pill(tier(stat.rating),'violet')+'</div>'+
-    '<div class="elo-pair">'+eloBox('Fixed Elo',fixedStat,fixedPlayer)+eloBox('Ranked Elo',rankedStat,rankedPlayer)+'</div>'+
+    '<div class="elo-pair">'+eloBox('Fixed Elo',fixedStat,fixedPlayer)+eloBox(rankedEloLocked(rankedPlayer)?'Ranked Elo (Locked)':'Ranked Elo',rankedStat,rankedPlayer)+'</div>'+
     '<div class="stat-set"><div>Rapid wins<strong>'+stat.wins+'</strong></div><div>Rapid losses<strong>'+stat.losses+'</strong></div><div>Rapid draws<strong>'+stat.draws+'</strong></div><div>Rapid games<strong>'+stat.games+'</strong></div></div><p class="note">'+(player.fixed?'Viewing the Fixed version · ':player.rankedOf?'Viewing the Ranked version · ':stat.rated<10?'Provisional rating · ':'')+'W–L–D in this pool'+(player.type==='bot'?' · Configuration v'+player.version:'')+'</p></section>'+
     (rankedStat?'<section class="card section-card"><h2>Ranked rating history</h2>'+ratingGraph([rankedPlayer.start,...rankedStat.progress],'rating-chart','Ranked rating changes')+'</section>':'')+
     '<section class="card section-card"><h2>Recent matches</h2>'+(recent.length?historyRows(recent):empty('archive','No games yet','Completed matches for this player will appear here.'))+'</section>';
@@ -376,7 +376,7 @@ export function rankingsPage(state,ui) {
     '<select data-filter="sort" aria-label="Sort rankings">'+[['rating','Current Elo'],['peak','Peak Elo'],['games','Most games'],['wins','Most wins']].map(a=>option(...a,ui.sort)).join('')+'</select></div>';
   return pageHead('Rankings','Compare local competitors across rating pools and time controls.')+actions+
     (rows.length?table(rows.map(({player,stat},index)=>'<tr><td>'+fmt(index+1)+'</td><td><a class="table-player" href="#players/'+esc(player.id)+'">'+avatar(player,'tiny')+esc(player.name)+'</a></td>'+
-      '<td>'+flag(player.country)+' '+esc(countryName(player.country))+'</td><td><strong>'+fmt(stat.rating)+'</strong>'+(player.fixed?' <span class="small muted" title="Fixed Elo">Fixed</span>':player.rankedOf?' <span class="small muted" title="Ranked: moves with rated matches">Ranked</span>':stat.rated<10?' <span class="small muted" title="Provisional rating">P</span>':'')+(player.public?' <span class="small muted">Community</span>':'')+'</td><td>'+pill(tier(stat.rating),'violet')+'</td><td>'+stat.wins+'–'+stat.losses+'–'+stat.draws+'</td></tr>'),['Rank','Player','Country','Elo','Tier','W–L–D']):empty('search','No matching competitors','Choose different filters or clear the search.'));
+      '<td>'+flag(player.country)+' '+esc(countryName(player.country))+'</td><td><strong>'+fmt(stat.rating)+'</strong>'+(player.fixed?' <span class="small muted" title="Fixed Elo">Fixed</span>':rankedEloLocked(player)?' <span class="small muted" title="Ranked Elo is locked">Locked</span>':player.rankedOf?' <span class="small muted" title="Ranked: moves with rated matches">Ranked</span>':stat.rated<10?' <span class="small muted" title="Provisional rating">P</span>':'')+(player.public?' <span class="small muted">Community</span>':'')+'</td><td>'+pill(tier(stat.rating),'violet')+'</td><td>'+stat.wins+'–'+stat.losses+'–'+stat.draws+'</td></tr>'),['Rank','Player','Country','Elo','Tier','W–L–D']):empty('search','No matching competitors','Choose different filters or clear the search.'));
 }
 export function countriesPage(state,ui,code) {
   if (code) {

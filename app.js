@@ -1,9 +1,9 @@
 import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
-  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, tier, poolFor} from './core.js?v=elo-13';
+  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, rankedEloLocked, tier, poolFor} from './core.js?v=ranked-lock-1';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-44';
-import { newGame } from './core.js?v=elo-13';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=ranked-lock-1';
+import { newGame } from './core.js?v=ranked-lock-1';
 import {starterImages} from './starter-images.js?v=1';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-5';
@@ -464,10 +464,11 @@ let overTimer=0;
 function overRow(game,player,color,index) {
   const draw=game.result==='1/2-1/2';
   const reason=game.reason||'';
+  const locked=rankedEloLocked(player);
   let change=game.changes?.[player.id];
   const won=!draw && game.result===(color==='w'?'1-0':'0-1');
   let estimated=false;
-  if (!change && game.rated===false) {
+  if (!locked && !change && game.rated===false) {
     // Exhibition boards: estimate the swing from the Elo gap with the same expected-score formula as ranked games.
     const mine=ratingStats(state,player,game.control,poolFor(game)).rating;
     const other=ratingStats(state,color==='w'?game.black:game.white,game.control,poolFor(game)).rating;
@@ -483,7 +484,7 @@ function overRow(game,player,color,index) {
   const col=/^#[0-9a-f]{6}$/i.test(player.color)?player.color:'#754bec';
   const end=draw?'<span class="over-end draw" title="Draw">&#189;</span>':won?'<span class="over-end flag" title="Winner">&#127937;</span>':'<span class="over-end skull" title="Defeated">&#128128;</span>';
   const why=draw?'Drew by '+reason.toLowerCase():won?'Won by '+reason.toLowerCase():'Lost by '+reason.toLowerCase();
-  const none=player.fixed?'Fixed':'\u2014';
+  const none=locked?'Locked':player.fixed?'Fixed':'\u2014';
   return '<div class="over-card'+(won?' winner':'')+'" style="--pc:'+col+'">'+
     '<div class="over-top">'+avatar(player,'big')+'<div class="over-who"><strong>'+esc(player.name)+'</strong><span>'+esc(why)+'</span></div>'+
     '<b class="over-tier">'+esc(tier(shown))+'</b></div>'+
