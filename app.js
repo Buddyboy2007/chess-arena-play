@@ -2,11 +2,11 @@ import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initia
   terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite } from './core.js?v=forest-3';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js?v=styles-1';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js?v=live-1';
 import { newGame } from './core.js?v=forest-3';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js';
-import {createWatchRoom} from './watch.js';
+import {createWatchRoom} from './watch.js?v=live-1';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-1';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js';
 

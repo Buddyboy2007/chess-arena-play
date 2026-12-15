@@ -217,8 +217,10 @@ export function watchRoomView(matches, active, palette) {
     '<span class="watch-status">'+(game?.result?'Finished':'● Live')+'</span><strong>'+esc(game?game.white.name+' vs. '+game.black.name:'Preparing match')+'</strong></button>').join('');
   if (!current) return '<h2>Live AI matches</h2><p>Preparing matches…</p>';
   const position=shownGame(current,{});
-  const playerLine=(player,side)=>'<div class="watch-player">'+avatar(player)+'<div><strong>'+esc(player.name)+' '+flag(player.country)+'</strong><p>'+side+' · '+fmt(player.start)+' Elo</p></div></div>';
-  return '<div class="watch-heading"><h2>Live AI matches</h2><p>Three exhibition games run while you watch AI Arena.</p></div>'+
+  const records=matches.records||{};
+  const recordText=id=>{const r=records[id];return r?' · '+r.wins+'W '+r.draws+'D '+r.losses+'L live':'';};
+  const playerLine=(player,side)=>'<div class="watch-player">'+avatar(player)+'<div><strong>'+esc(player.name)+' '+flag(player.country)+'</strong><p>'+side+' · '+fmt(player.start)+' Elo'+recordText(player.id)+'</p></div></div>';
+  return '<div class="watch-heading"><h2>Live AI matches</h2><p>Three games play around the clock, whether or not anyone is watching.</p></div>'+
     '<div class="watch-tabs" role="tablist" aria-label="Live matches">'+buttons+'</div>'+
     '<div class="watch-content" id="watch-panel" role="tabpanel" aria-labelledby="watch-tab-'+active+'"><div class="watch-board">'+boardView({},position,palette,false,true)+'</div>'+
     '<div class="watch-info">'+playerLine(current.black,'Black')+playerLine(current.white,'White')+

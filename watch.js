@@ -77,6 +77,38 @@ export function createWatchRoom(getPlayer, onChange) {
       catch {receive({token,move:null});}
     },0);
   }
+  let remote=false;
+  let loadedAt=0;
+  function applyRemote(data) {
+    data.matches.forEach((saved,i)=>{
+      const white=getPlayer(saved.white), black=getPlayer(saved.black);
+      if (!white || !black) return;
+      const game=newGame(white,black,{control:'unlimited',rated:false});
+      const board=new Chess();
+      for (const move of saved.moves) appendMove(game,board,{from:move.from,to:move.to,promotion:move.promotion},null,0);
+      if (saved.result) [game.result,game.reason]=[saved.result,saved.reason];
+      matches[i]={...matches[i],game,board,finished:saved.finished?Date.now():0};
+    });
+    matches.records=data.records||{};
+    matches.updated=data.updated;
+    remote=true;
+  }
+  async function refresh() {
+    loadedAt=Date.now();
+    try {
+      const response=await fetch('./data/live-matches.json?t='+Math.floor(Date.now()/30000),{cache:'no-store'});
+      if (!response.ok) return;
+      applyRemote(await response.json());
+      onChange();
+    } catch {
+      // Without the shared file the browser falls back to its local exhibition games.
+    }
+  }
   matches.forEach(startMatch);
-  return {matches,tick};
+  refresh();
+  const localTick=tick;
+  return {matches,tick:()=>{
+    if (remote) {if (Date.now()-loadedAt>30000) refresh();return;}
+    localTick();
+  }};
 }
