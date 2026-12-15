@@ -1,12 +1,12 @@
 import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
-  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite } from './core.js?v=elo-1';
+  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite } from './core.js?v=elo-2';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js?v=live-2';
-import { newGame } from './core.js?v=elo-1';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js?v=live-3';
+import { newGame } from './core.js?v=elo-2';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
-import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-2';
-import {createWatchRoom} from './watch.js?v=live-2';
+import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-3';
+import {createWatchRoom} from './watch.js?v=live-3';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-1';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js';
 
@@ -43,7 +43,12 @@ function restoreState() {
       loadGame(saved.live);
       if (Array.isArray(saved.players) && Array.isArray(saved.games) && Array.isArray(saved.events)) {
         const known = new Set(saved.players.map(player=>player.id));
-        saved.players.unshift(...withRandomFrames(starterPlayers).filter(player=>!known.has(player.id)));
+        const added = withRandomFrames(starterPlayers).filter(player=>!known.has(player.id));
+        for (const player of added) {
+          const base = player.rankedOf && saved.players.find(entry=>entry.id===player.rankedOf);
+          if (base) {player.portrait=base.portrait; player.color=base.color;}
+        }
+        saved.players.unshift(...added);
         if (saved.live.id==='arena-demo' && saved.live.white.id!=='lancero') saved.live=initialState().live;
         return saved;
       }
@@ -177,6 +182,7 @@ const viewingMatch = () => route==='arena' || route==='play';
 const canPlay = () => viewingMatch() && !state.live.result && activeSeat().type==='human' && (ui.ply===null||ui.ply===state.live.moves.length);
 
 function renderWatchRoom() {
+  if (watchRoom?.matches.ratings) state.liveRatings=watchRoom.matches.ratings;
   const area=root.querySelector('#watch-room');
   if (!area || !watchRoom) return;
   const activeTab=area.contains(document.activeElement)?document.activeElement.dataset.index:null;

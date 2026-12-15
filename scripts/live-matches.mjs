@@ -9,9 +9,9 @@ const RUN_MS = Number(process.env.RUN_SECONDS ?? 270) * 1000;
 const PLY_MS = Number(process.env.PLY_SECONDS ?? 6) * 1000;
 const MOVE_LIMIT = 180;
 const schedules = [
-  {ids:['lancero','evil-jordan'],opening:['e4','e5','Nf3','Nc6','Bc4']},
-  {ids:['mark','hunter'],opening:['d4','d5','c4','e6']},
-  {ids:['daniel','jordan'],opening:['e4','c5','Nf3','d6','d4','cxd4']},
+  {ids:['lancero-ranked','evil-jordan-ranked'],opening:['e4','e5','Nf3','Nc6','Bc4']},
+  {ids:['mark-ranked','hunter-ranked'],opening:['d4','d5','c4','e6']},
+  {ids:['daniel-ranked','jordan-ranked'],opening:['e4','c5','Nf3','d6','d4','cxd4']},
 ];
 const roster = Object.fromEntries(starterPlayers.map(p => [p.id, p]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -28,15 +28,36 @@ function fresh(setup, index, round) {
 }
 function load() {
   if (existsSync(FILE)) {
-    try { return JSON.parse(readFileSync(FILE, 'utf8')); } catch {}
+    try {
+      const saved = JSON.parse(readFileSync(FILE, 'utf8'));
+      // Older state used the fixed characters; start over once for the ranked twins.
+      if (saved.matches?.every((m, i) => schedules[i].ids.includes(m.white) && schedules[i].ids.includes(m.black))) {
+        saved.ratings ??= {};
+        return saved;
+      }
+    } catch {}
   }
-  return {updated:null, matches:schedules.map((s, i) => fresh(s, i, 0)), records:{}};
+  return {updated:null, matches:schedules.map((s, i) => fresh(s, i, 0)), records:{}, ratings:{}};
 }
 const record = (data, id) => (data.records[id] ??= {wins:0, draws:0, losses:0, games:0});
+const rating = (data, id) => (data.ratings[id] ??= {elo:roster[id].start, peak:roster[id].start, games:0});
+// Same Elo maths as the site's rated matches: K 40 while provisional, then 32, then 20 (16 above 2400).
+function rate(data, whiteId, blackId, result) {
+  const w = rating(data, whiteId), b = rating(data, blackId);
+  const expected = 1 / (1 + 10 ** ((b.elo - w.elo) / 400));
+  const score = result === '1/2-1/2' ? .5 : result === '1-0' ? 1 : 0;
+  const k = r => r.games < 10 ? 40 : r.games < 30 ? 32 : r.elo >= 2400 ? 16 : 20;
+  const wk = k(w), bk = k(b);
+  w.elo = Math.max(100, Math.round(w.elo + wk * (score - expected)));
+  b.elo = Math.max(100, Math.round(b.elo - bk * (score - expected)));
+  w.games++; b.games++;
+  w.peak = Math.max(w.peak, w.elo); b.peak = Math.max(b.peak, b.elo);
+}
 function settle(data, match, result, reason) {
   match.result = result; match.reason = reason; match.finished = new Date().toISOString();
   const w = record(data, match.white), b = record(data, match.black);
   w.games++; b.games++;
+  rate(data, match.white, match.black, result);
   if (result === '1/2-1/2') { w.draws++; b.draws++; }
   else if (result === '1-0') { w.wins++; b.losses++; }
   else { b.wins++; w.losses++; }

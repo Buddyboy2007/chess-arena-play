@@ -2,9 +2,9 @@ import {Chess, appendMove, claimable, newGame} from './core.js';
 import {chooseMove, evaluate, gradeMove} from './engine.js';
 
 const schedules = [
-  {ids:['lancero','evil-jordan'],opening:['e4','e5','Nf3','Nc6','Bc4']},
-  {ids:['mark','hunter'],opening:['d4','d5','c4','e6']},
-  {ids:['daniel','jordan'],opening:['e4','c5','Nf3','d6','d4','cxd4']},
+  {ids:['lancero-ranked','evil-jordan-ranked'],opening:['e4','e5','Nf3','Nc6','Bc4']},
+  {ids:['mark-ranked','hunter-ranked'],opening:['d4','d5','c4','e6']},
+  {ids:['daniel-ranked','jordan-ranked'],opening:['e4','c5','Nf3','d6','d4','cxd4']},
 ];
 
 export function createWatchRoom(getPlayer, onChange) {
@@ -92,6 +92,7 @@ export function createWatchRoom(getPlayer, onChange) {
       matches[i]={...matches[i],game,board,finished:saved.finished?Date.now():0};
     });
     matches.records=data.records||{};
+    matches.ratings=data.ratings||{};
     matches.updated=data.updated;
     remote=true;
   }

@@ -1,5 +1,5 @@
 const rosterURL = 'https://chessbrawl-roster-4644hk.claywaffle4.chatgpt.site';
-export const canPublish = player => player.type==='bot' && !player.fixed && !player.sharedOnly &&
+export const canPublish = player => player.type==='bot' && !player.fixed && !player.rankedOf && !player.sharedOnly &&
   /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(player.id);
 
 export function makePublishKey() {

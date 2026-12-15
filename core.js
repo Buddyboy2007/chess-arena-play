@@ -39,6 +39,10 @@ export const starterPlayers = [
   ...fixedRoster.map(([id,name,country,start,style,attrs], index)=>({
     ...bot(id,name,country,colors[index%colors.length],start,style,'',attrs),fixed:true
   })),
+  // Each character also has a Ranked twin that starts at the same Elo but gains and loses points in rated matches.
+  ...fixedRoster.map(([id,name,country,start,style,attrs], index)=>({
+    ...bot(id+'-ranked',name+' (Ranked)',country,colors[index%colors.length],start,style,'',attrs),rankedOf:id
+  })),
   {id:'local',name:'Local Player',country:'XX',color:colors[10],start:1200,type:'human',style:'Human',version:1},
   {id:'guest',name:'Guest Player',country:'XX',color:colors[11],start:1200,type:'human',style:'Human',version:1},
 ];
@@ -46,8 +50,13 @@ export function withRandomFrames(players) {
   const hues = [...colors];
   const portraits = Array.from({length:portraitCount},(_,id)=>id);
   const draw = array=>array.splice(Math.floor(Math.random()*array.length),1)[0];
-  return players.map(player=>({...structuredClone(player),color:draw(hues)||player.color,
+  const framed = players.map(player=>({...structuredClone(player),color:player.rankedOf?player.color:draw(hues)||player.color,
     portrait:player.fixed?draw(portraits):undefined}));
+  for (const player of framed) {
+    const base = player.rankedOf && framed.find(entry=>entry.id===player.rankedOf);
+    if (base) {player.portrait=base.portrait; player.color=base.color;}
+  }
+  return framed;
 }
 export const uid = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)+Date.now().toString(36);
 export const opposite = color => color === 'w' ? 'b' : 'w';
@@ -132,12 +141,13 @@ export function timeoutResult(board) {
 export function ratingStats(state, player, control, pool) {
   const games = state.games.filter(game => game.white.id === player.id || game.black.id === player.id);
   const matching = games.filter(game => (!control || game.control === control) && (!pool || poolFor(game) === pool));
-  const matchingRated = matching.filter(game => game.changes?.[player.id]);
+  const matchingRated = player.fixed ? [] : matching.filter(game => game.changes?.[player.id]);
+  const live = player.rankedOf ? state.liveRatings?.[player.id] : null;
   const progress = matchingRated.map(game => game.changes[player.id].after);
   const wins = matching.filter(game => scoreOf(game.result, game.white.id === player.id ? 'w' : 'b') === 1).length;
   const draws = matching.filter(game => game.result === '1/2-1/2').length;
   return {games:matching.length,wins,draws,losses:matching.length-wins-draws,rated:progress.length,
-    rating:progress.at(-1) ?? player.start, peak:Math.max(player.start,...progress),progress};
+    rating:progress.at(-1) ?? live?.elo ?? player.start, peak:Math.max(player.start,live?.elo ?? 0,...progress),progress};
 }
 export function recordGame(state, game, result, reason, now = Date.now()) {
   if (game.result || state.games.some(entry => entry.id === game.id)) return false;
@@ -146,7 +156,7 @@ export function recordGame(state, game, result, reason, now = Date.now()) {
   game.reason = reason;
   game.finished = new Date(now).toISOString();
   game.changes = {};
-  if (game.rated && game.white.id !== game.black.id) {
+  if (game.rated && game.white.id !== game.black.id && !(game.white.fixed && game.black.fixed)) {
     const w = ratingStats(state, game.white, game.control, poolFor(game));
     const b = ratingStats(state, game.black, game.control, poolFor(game));
     const expected = 1 / (1 + 10**((b.rating-w.rating)/400));
@@ -156,6 +166,8 @@ export function recordGame(state, game, result, reason, now = Date.now()) {
       [game.white.id]:{before:w.rating,after:Math.max(100,Math.round(w.rating+k(w)*diff))},
       [game.black.id]:{before:b.rating,after:Math.max(100,Math.round(b.rating-k(b)*diff))},
     };
+    if (game.white.fixed) delete game.changes[game.white.id];
+    if (game.black.fixed) delete game.changes[game.black.id];
   }
   state.games.push(structuredClone(game));
   return true;

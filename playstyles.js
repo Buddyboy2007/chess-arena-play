@@ -1,4 +1,4 @@
-import {defaultAttributes, simpleAttributes} from './core.js?v=elo-1';
+import {defaultAttributes, simpleAttributes} from './core.js?v=elo-2';
 
 const presets = {
   Balanced: {},
