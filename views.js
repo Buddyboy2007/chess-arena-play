@@ -133,7 +133,10 @@ export function clockText(time) {
   return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
 }
 function seatBar(state, game, color, board, bottom = false) {
-  const player = color==='w' ? game.white : game.black;
+  const seat = color==='w' ? game.white : game.black;
+  // The seat is a copy taken when the match began; show the player's current picture, portrait and colour.
+  const known = state.players.find(entry=>entry.id===seat.id);
+  const player = known ? {...seat,image:known.image,portrait:known.portrait,color:known.color} : seat;
   const rating = game.changes?.[player.id]?.before ?? ratingStats(state,player,game.control,poolFor(game)).rating;
   const turn = !game.result && board.turn()===color;
   const time = turn ? remaining(game,color) : game.clocks[color];
