@@ -6,7 +6,7 @@ import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOpt
 import { newGame } from './core.js?v=elo-3';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-3';
-import {createWatchRoom} from './watch.js?v=live-6';
+import {createWatchRoom} from './watch.js?v=live-7';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-2';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js';
 
@@ -183,7 +183,15 @@ const activeSeat = () => seat(state.live,rules.turn());
 const viewingMatch = () => route==='arena' || route==='play';
 const canPlay = () => viewingMatch() && !state.live.result && activeSeat().type==='human' && (ui.ply===null||ui.ply===state.live.moves.length);
 
+let watchPaint=0, watchTimer=null;
 function renderWatchRoom() {
+  // The three live boards repaint at most once every 5 seconds.
+  const wait=5000-(Date.now()-watchPaint);
+  if (wait>0 && watchPaint) {
+    if (!watchTimer) watchTimer=setTimeout(()=>{watchTimer=null;renderWatchRoom();},wait);
+    return;
+  }
+  watchPaint=Date.now();
   if (watchRoom?.matches.ratings) state.liveRatings=watchRoom.matches.ratings;
   const area=root.querySelector('#watch-room');
   if (!area || !watchRoom) return;
@@ -310,6 +318,35 @@ function gameOver(game) {
     '<div class="form-actions over-actions">'+btn('close-dialog','Review')+btn('rematch','Rematch',null,'primary')+btn('new-play','New match')+'</div>');
   dialog.classList.add('game-over');
 }
+let gradeWorker=null;
+const gradeJobs=new Map();
+let gradeSerial=0;
+function gradeDone(job,value) {
+  if (!value) return;
+  job.move.grade=value;
+  save();
+  if (state.live===job.game && viewingMatch() && ui.ply===null && job.move===job.game.moves.at(-1)) {
+    render();
+    if (boardSound() && !document.hidden && ['brilliant','great','mistake','blunder'].includes(value)) playBoardSound(value);
+  }
+}
+// Grading searches every reply (~0.1-0.3 s), so it runs in a worker instead of freezing the page.
+function gradeLater(game,move,fen) {
+  const job={game,move};
+  try {
+    if (!gradeWorker && !globalThis.ARENA_PORTABLE) {
+      gradeWorker=new Worker('./worker.js?v=grade-1',{type:'module'});
+      gradeWorker.onmessage=({data})=>{const entry=gradeJobs.get(data.gradeId);gradeJobs.delete(data.gradeId);if (entry) gradeDone(entry,data.value);};
+      gradeWorker.onerror=()=>{gradeWorker?.terminate();gradeWorker=null;gradeJobs.clear();};
+    }
+    if (gradeWorker) {
+      gradeJobs.set(++gradeSerial,job);
+      gradeWorker.postMessage({grade:true,id:gradeSerial,fen,move:{from:move.from,to:move.to,san:move.san,promotion:move.promotion}});
+      return;
+    }
+  } catch {gradeWorker=null;}
+  setTimeout(()=>{try {gradeDone(job,gradeMove(fen,move));} catch {}},0);
+}
 function afterMove(input, elapsed = 0, before = Date.now()) {
   if (state.live.result) return;
   if (remaining(state.live,rules.turn(),before) === 0) {finish(...timeoutResult(rules));return;}
@@ -318,7 +355,7 @@ function afterMove(input, elapsed = 0, before = Date.now()) {
     const data = appendMove(state.live,rules,input,null,elapsed,before);
     const move = state.live.moves.at(-1);
     move.eval=evaluate(rules);
-    move.grade=gradeMove(position,move);
+    gradeLater(state.live,move,position);
     if (state.live.turnStarted!==null) state.live.turnStarted=Date.now();
     ui.selected=null;
     ui.suggestion='';
@@ -357,7 +394,7 @@ function pause() {
 function ensureWorker() {
   if (worker || globalThis.ARENA_PORTABLE) return;
   try {
-    worker = new Worker('./worker.js',{type:'module'});
+    worker = new Worker('./worker.js?v=grade-1',{type:'module'});
     worker.onmessage = ({data}) => aiResponse(data);
     worker.onerror = () => {
       pause();
@@ -992,7 +1029,7 @@ window.addEventListener('pagehide',()=>{
 });
 watchRoom=createWatchRoom(playerById,renderWatchRoom);
 render();
-setInterval(()=>{if (route==='arena'&&!document.hidden) watchRoom.tick();},1000);
+setInterval(()=>{if (route==='arena'&&!document.hidden) watchRoom.tick();},5000);
 refreshCommunity();
 window.addEventListener('focus',refreshCommunity);
 setInterval(()=>{if (!document.hidden) refreshCommunity();},30000);

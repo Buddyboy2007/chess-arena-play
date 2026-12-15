@@ -52,7 +52,7 @@ export function createWatchRoom(getPlayer, onChange) {
   function engine() {
     if (worker || globalThis.ARENA_PORTABLE) return worker;
     try {
-      worker=new Worker('./worker.js',{type:'module'});
+      worker=new Worker('./worker.js?v=grade-1',{type:'module'});
       worker.onmessage=({data})=>receive(data);
       worker.onerror=()=>{worker?.terminate();worker=null;pending=null;};
     } catch {worker=null;}
