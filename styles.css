@@ -484,3 +484,4 @@ dialog.game-over::backdrop{background:transparent}
 @keyframes wordUp{0%{opacity:0;transform:translate(-50%,6px) scale(.6)}10%{opacity:1;transform:translate(-50%,0) scale(1.1)}18%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0}}
 .board{overflow:visible}
 .auto-control select{font:inherit;font-weight:700;padding:6px 8px;border-radius:8px}
+.style-stat input[type=range]{width:100%;accent-color:var(--accent)}

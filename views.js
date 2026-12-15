@@ -3,7 +3,7 @@ import {imageSrc} from './images.js?v=img-2';
 import {sideIntents} from './intents.js?v=intent-1';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf, ARCHIVE_TABS, archiveCategory, matchDiff, scoutReport} from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r-s-u-w-i-c';
+import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf, ARCHIVE_TABS, archiveCategory, matchDiff, scoutReport} from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r-s-u-w-i-c-b';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
@@ -345,9 +345,11 @@ export function profilePage(state,player) {
 }
 export function creatorForm(player = null) {
   const fields = player || {name:'',nickname:'',country:'XX',start:1200,style:'Balanced',bio:'',color:'#754bec',attrs:{}};
-  const meters=styleMeters(fields.style).map(({key,label,value})=>
-    '<div class="style-stat"><div class="range-label"><span>'+esc(label)+'</span><output aria-hidden="true">'+value+'</output></div>'+
-    '<meter min="0" max="100" value="'+value+'" data-style-meter="'+key+'" aria-label="'+esc(label)+'">'+value+'%</meter></div>').join('');
+  const own=fields.attrs||{};
+  const meters=styleMeters(fields.style).map(({key,label,value})=>{
+    const n=Math.round(own[key]??value);
+    return '<div class="style-stat"><div class="range-label"><span>'+esc(label)+'</span><output>'+n+'</output></div>'+
+    '<input type="range" min="1" max="100" step="1" name="attr_'+key+'" value="'+n+'" data-attr="'+key+'" aria-label="'+esc(label)+'"></div>';}).join('');
   return '<form data-form="player" data-id="'+esc(player?.id || '')+'">'+
     '<div class="form-row"><label>Player name<input name="name" required maxlength="40" value="'+esc(fields.name)+'" autocomplete="off"></label><label>Nickname <span class="small muted">Optional</span><input name="nickname" maxlength="30" value="'+esc(fields.nickname || '')+'"></label></div>'+
     (player?'':'<label>Character type<select name="kind"><option value="bot">Chess Bot (gets a Ranked version)</option><option value="player">Player</option><option value="ai">AI (fixed score, Engine Championship)</option></select></label>')+'<div class="form-row"><label>Country<select name="country">'+countryOptions(fields.country)+'</select></label>'+
@@ -356,7 +358,7 @@ export function creatorForm(player = null) {
     '<label>Your profile image <span class="small muted">Optional</span><input name="image" type="file" accept="image/png,image/jpeg,image/webp">'+(player?.image?'<span class="check-row"><input type="checkbox" name="removeImage"> Remove current image</span>':Number.isInteger(player?.portrait)?'<span class="check-row"><input type="checkbox" name="removeImage"> Remove roster image</span>':'')+'</label></div>'+
     '<label>Biography<textarea name="bio" maxlength="450">'+esc(fields.bio || '')+'</textarea></label>'+
     (player?.type==='human'?'':'<label>Playstyle<select name="style">'+styles.map(style=>option(style,style,fields.style)).join('')+'</select></label>'+
-      '<h3>Bot behavior</h3><div class="slider-grid">'+meters+'</div>')+
+      '<h3>Bot behavior</h3><p class="small muted">Picking a playstyle sets these; drag any slider to tune the bot yourself.</p><div class="slider-grid">'+meters+'</div>')+
     (!player?'<label class="check-row"><input type="checkbox" name="publish" checked> Publish to the community roster</label>':'')+
     '<p class="form-error" role="alert"></p><div class="form-actions"><button type="submit" class="button primary">'+(player?'Save profile':'Create player')+'</button></div></form>';
 }

@@ -1,9 +1,9 @@
 import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
-  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, rankedEloLocked, rankedEloOverride, tier, poolFor} from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r-s-u-w-i-c';
+  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, rankedEloLocked, rankedEloOverride, tier, poolFor} from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r-s-u-w-i-c-b';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, archivePage, tournamentsPage, settingsPage, rivalPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r-s-u-w-i-c';
-import { newGame } from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r-s-u-w-i-c';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, archivePage, tournamentsPage, settingsPage, rivalPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r-s-u-w-i-c-b';
+import { newGame } from './core.js?v=cat-1-s-a-x-t-e-h-d-k-b-p-q-r-s-u-w-i-c-b';
 import {starterImages} from './starter-images.js?v=1';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-5';
@@ -116,11 +116,11 @@ function restoreState() {
         saved.players=saved.players.filter(p=>!(p.rankedOf && engineIds.has(p.rankedOf)));
         for (const player of [...saved.players]) {
           if (player.type!=='bot') continue;
-          if (!player.engine) player.attrs=attributesForStyle(player.style);
+          if (!player.engine && !player.attrs) player.attrs=attributesForStyle(player.style);
           if (player.engine) continue;
         }
         ensureBotTwins(saved.players);
-        for (const seat of [saved.live?.white,saved.live?.black]) if (seat?.type==='bot' && !seat.engine) seat.attrs=attributesForStyle(seat.style);
+        for (const seat of [saved.live?.white,saved.live?.black]) if (seat?.type==='bot' && !seat.engine && !seat.attrs) seat.attrs=attributesForStyle(seat.style);
         if (saved.live.id==='arena-demo' && saved.live.white.id!=='lancero') saved.live=initialState().live;
         return saved;
       }
@@ -1328,6 +1328,7 @@ document.addEventListener('change',async event=>{
     updatePicks(target.form);
   }
   if (target.matches('select[data-auto-control]')) {localStorage.setItem('chess-arena-control',target.value);state.autoControl=target.value;render();return;}
+  if (target.matches('input[data-attr]')) target.parentElement.querySelector('output').textContent=target.value;
   if (target.matches('select[data-rival]')) {ui.rivalId=target.value;render();return;}
   if (target.matches('form[data-form=match] input[name=rated]')) {
     const form=target.form, players=matchPlayers(target.checked), bots=players.filter(player=>player.type==='bot');
@@ -1342,10 +1343,10 @@ document.addEventListener('change',async event=>{
   if (target.matches('select[data-setting]')) {state[target.dataset.setting]=target.dataset.setting==='speed'?Number(target.value):target.value;save();render();}
   if (target.matches('select[name=style]') && target.form?.dataset.form==='player') {
     for (const {key,value} of styleMeters(target.value)) {
-      const meter=target.form.querySelector('[data-style-meter="'+key+'"]');
-      meter.value=value;
-      meter.textContent=value+'%';
-      meter.parentElement.querySelector('output').textContent=value;
+      const slider=target.form.querySelector('[data-attr="'+key+'"]');
+      if (!slider) continue;
+      slider.value=value;
+      slider.parentElement.querySelector('output').textContent=value;
     }
   }
   if (target.type==='file' && target.name==='image') {
@@ -1397,7 +1398,9 @@ const formActions = {
     const engine=existing?!!existing.engine:kind==='ai';
     const requestedStyle=data.get('style');
     const style=type==='bot'?(styles.includes(requestedStyle)?requestedStyle:'Balanced'):'Human';
-    const attrs=type!=='bot'?null:engine?{...attributesForStyle(style),calculation:99,consistency:96,tactics:95,positional:95,resistance:99}:attributesForStyle(style);
+    const tuned={};
+    for (const [key,val] of data.entries()) if (key.startsWith('attr_')) {const n=Math.round(Number(val)); if (n>=1&&n<=100) tuned[key.slice(5)]=n;}
+    const attrs=type!=='bot'?null:engine?{...attributesForStyle(style),calculation:99,consistency:96,tactics:95,positional:95,resistance:99}:{...attributesForStyle(style),...tuned};
     const changed=existing && (existing.style!==style||JSON.stringify(existing.attrs)!==JSON.stringify(attrs));
     const id=existing?.id||uid();
     // Keep every field the form does not edit (Ranked link, community flags, archive state...).
