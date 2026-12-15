@@ -26,7 +26,7 @@ export function createWatchRoom(getPlayer, onChange) {
     }
     return true;
   }
-  const thinkMs=()=>Math.round(1000+Math.pow(Math.random(),1.4)*9000);
+  const thinkMs=()=>Math.round(5000+Math.random()*5000);
   function receive({token,move}) {
     const match=matches.find(entry=>entry.pending?.token===token);
     if (!match) return;

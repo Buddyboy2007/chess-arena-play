@@ -2,11 +2,11 @@ import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initia
   terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats} from './core.js?v=elo-8';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-28';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-29';
 import { newGame } from './core.js?v=elo-8';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-3';
-import {createWatchRoom} from './watch.js?v=live-11';
+import {createWatchRoom} from './watch.js?v=live-12';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-2';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js?v=rank-1';
 
@@ -526,22 +526,15 @@ function aiResponse({token,move,error}) {
   clearTimeout(timer);
   if (wait>30) timer=setTimeout(play,wait); else play();
 }
-// Simulated thinking time: scales with the time control, is quick in the opening and varies move to move.
+// Simulated thinking time for bot moves.
 function thinkTime() {
   const game=state.live;
-  if (autoMain && game.white.type==='bot' && game.black.type==='bot') return Math.round(5000+Math.random()*5000);
-  if (state.job?.running) return 0;
-  if (followSlot==='live') return Math.round(1000+Math.pow(Math.random(),1.4)*9000);
-  const factor=state.speed>=650?1:state.speed>=260?.35:0;
-  if (!factor) return 0;
-  const [,seconds,increment]=presets[game.control]||[];
-  const base=seconds===null||seconds===undefined?2600:Math.min(6500,Math.max(600,seconds*1000/60+increment*350));
-  const ply=game.moves.length;
-  const phase=ply<8?.35:ply<20?.8:1;
-  const jitter=.55+Math.random()*.95;
-  const own=remaining(game,rules.turn());
-  const cap=own===null?Infinity:own*.2;
-  return Math.round(Math.min(cap,base*phase*jitter*factor));
+  // User-run simulation queues stay instant; every other bot move: under 10 min on the clock = 1–2 s, otherwise 5–10 s.
+  const queued=state.job?.running && !state.events.find(event=>event.id===state.job.event)?.standing;
+  if (queued) return 0;
+  const seconds=(presets[game.control]||[])[1];
+  const quick=seconds!==null && seconds!==undefined && seconds<600;
+  return Math.round(quick?1000+Math.random()*1000:5000+Math.random()*5000);
 }
 function scheduleAI() {
   clearTimeout(timer);
