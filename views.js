@@ -44,7 +44,14 @@ export const option = (value,label,selected) => '<option value="'+esc(value)+'"'
 export const controlOptions = selected => Object.entries(presets).map(([id,[name,sec,inc]])=>option(id,name+(sec === null ? '' : ' · '+(sec>=60?sec/60+'m':sec+'s')+(inc?' + '+inc+'s':'')),selected)).join('');
 export const playerOptions = (players, selected) => players.map(player=>option(player.id,flag(player.country)+' '+player.name,selected)).join('');
 export const pageHead = (title,subtitle,action = '') => '<div class="page-head"><div><h1>'+esc(title)+'</h1><p>'+esc(subtitle)+'</p></div>'+action+'</div>';
-export const pill = (text,type = '') => '<span class="pill '+type+'">'+esc(text)+'</span>';
+// Every tier has its own colour (X gold, S reds, A oranges, B greens, C blues, D purples, F greys).
+const tierHue = {X:['#f5c518','#2b2200'],'S+':['#e11d48','#fff'],S:['#ef4444','#fff'],'S−':['#f87171','#3a0a0a'],'A+':['#ea580c','#fff'],A:['#f97316','#fff'],'A−':['#fb923c','#3a1a00'],
+  'B+':['#15803d','#fff'],B:['#22c55e','#052e12'],'B−':['#86efac','#052e12'],'C+':['#0e7490','#fff'],C:['#06b6d4','#032a33'],'C−':['#67e8f9','#032a33'],
+  'D+':['#6d28d9','#fff'],D:['#8b5cf6','#fff'],'D−':['#c4b5fd','#2a1760'],'F+':['#6b7280','#fff'],F:['#9ca3af','#1f2937']};
+export const pill = (text,type = '') => {
+  const c = type==='violet' && tierHue[text];
+  return '<span class="pill '+type+'"'+(c?' style="background:'+c[0]+';color:'+c[1]+';border-color:transparent"':'')+'>'+esc(text)+'</span>';
+};
 export const empty = (icon,heading,description,button = '') => '<div class="empty">'+symbol(icon)+'<h3>'+esc(heading)+'</h3><p>'+esc(description)+'</p>'+button+'</div>';
 const repository = 'https://github.com/Buddyboy2007/chess-arena-play';
 
