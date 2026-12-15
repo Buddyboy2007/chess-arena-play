@@ -1347,3 +1347,9 @@ setInterval(()=>{
 for (const type of ['pointerdown','keydown','touchstart']) {
   document.addEventListener(type,()=>{if (boardSound()) armBoardAudio();},{passive:true});
 }
+// The desktop app allows autoplay, so arm the sounds at once (and keep trying until the context is running).
+{
+  const tryArm=()=>{if (boardSound() && globalThis.chessAudio?.state()!=='running') armBoardAudio();};
+  tryArm();
+  const armTimer=setInterval(()=>{tryArm();if (globalThis.chessAudio?.state()==='running') clearInterval(armTimer);},2000);
+}
