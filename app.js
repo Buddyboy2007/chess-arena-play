@@ -134,13 +134,18 @@ function render() {
   const cursor = currentFocus?.type === 'search' ? currentFocus.selectionStart : null;
   const pastScroll = root.querySelector('.move-list')?.scrollTop || 0;
   let main;
-  if (page==='arena'||page==='play') main = matchPage(state,ui,state.live,rules,page);
+  if (page==='arena' && state.live.event) main = pageHeadNote();
+  else if (page==='arena'||page==='play') main = matchPage(state,ui,state.live,rules,page);
   else if (page==='home') main = homePage(state);
   else if (page==='players') main = id&&playerById(id)?profilePage(state,playerById(id)):playersPage(state,ui);
   else if (page==='create') main = creatorPage();
   else if (page==='rankings') main = rankingsPage(state,ui);
   else if (page==='countries') main = countriesPage(state,ui,countryCodes.includes(id)?id:null);
-  else if (page==='tournaments') main = tournamentsPage(state,state.events.find(event=>event.id===id));
+  else if (page==='tournaments') {
+    const event=state.events.find(entry=>entry.id===id);
+    main = tournamentsPage(state,event);
+    if (event && state.live.event===event.id) main += '<h2 class="tour-live-title">Live tournament match</h2>'+matchPage(state,ui,state.live,rules,'tournaments');
+  }
   else if (page==='history') {
     const game = state.games.find(entry=>entry.id===id);
     main = game ? matchPage(state,ui,game,loadGame(game),page) : historyPage(state,ui);
@@ -176,6 +181,12 @@ function toast(message) {
   toastEl.textContent = message;
   toastEl.classList.add('visible');
   toastTimer = setTimeout(()=>toastEl.classList.remove('visible'),4400);
+}
+function pageHeadNote() {
+  return '<div class="page-head"><div><h1>AI Arena</h1><p>Watch your chess bots compete in real time.</p></div></div>'+
+    '<section class="card section-card"><h2>A tournament match is being played</h2><p class="note">Tournament games are watched from Tournaments and never run on the Arena board.</p>'+
+    '<div class="form-actions">'+btn('new-match','New AI match',null,'primary')+'</div></section>'+
+    '<div id="watch-room"></div>';
 }
 function go(page) {
   if (location.hash.slice(1)===page) render();
@@ -363,7 +374,7 @@ function finish(result, reason, move = null) {
     state.job.index++;
     if (state.job.index===state.job.pairs.length) {
       state.job.running=false;
-      if (state.events.some(event=>event.id===state.job.event&&event.standing)) setTimeout(keepRunning,1500);
+      if (state.job.arena) setTimeout(keepRunning,1500);
     }
   }
   save();
@@ -580,7 +591,7 @@ function aiResponse({token,move,error}) {
 function thinkTime() {
   const game=state.live;
   // User-run simulation queues stay instant; every other bot move: under 10 min on the clock = 1–2 s, otherwise 5–10 s.
-  const queued=state.job?.running && !state.events.find(event=>event.id===state.job.event)?.standing;
+  const queued=state.job?.running && !state.job.arena;
   if (queued) return 0;
   const seconds=(presets[game.control]||[])[1];
   const quick=seconds!==null && seconds!==undefined && seconds<600;
@@ -883,7 +894,7 @@ function beginJob(name, pairs, control, rated, event='') {
   stopPending();
   state.job={name,pairs:pairs.map(pair=>({...pair,gameId:null})),index:0,control,rated,event,running:true};
   advanceJob();
-  go('arena');
+  go(event?'tournaments/'+event:'arena');
 }
 // Two championships always exist: Ranked characters (Elo moves) and AI engines (fixed scores).
 const standing = [
@@ -931,15 +942,18 @@ function keepRunning() {
   if (!autoMain && state.live?.result) return;
   const elo=id=>{const p=playerById(id);return p?ratingStats(state,p,null,null).rating:1200;};
   const last=state.live?.result?(elo(state.live.white.id)+elo(state.live.black.id))/2:null;
-  const open=standing.map(def=>state.events.filter(entry=>entry.standing===def.key).at(-1)).filter(event=>event&&!eventDone(event));
-  const progress=event=>state.games.filter(game=>game.event===event.id).length/event.pairings.length;
-  const choices=open.sort((x,y)=>progress(x)-progress(y)).flatMap(event=>event.pairings
-    .filter(entry=>!state.games.some(game=>game.event===event.id&&game.pairing===entry.id)).slice(0,last===null?1:40).map(pair=>({event,pair})));
-  if (!choices.length) return;
-  if (last!==null) choices.sort((x,y)=>Math.abs((elo(x.pair.white)+elo(x.pair.black))/2-last)-Math.abs((elo(y.pair.white)+elo(y.pair.black))/2-last));
-  const {event,pair}=choices[last===null?0:Math.floor(Math.random()*Math.min(3,choices.length))];
+  // Arena matches are their own ranked pairings; championships and tournaments never play on this board.
+  const pool=matchPlayers(true).filter(player=>player.type==='bot'&&!player.archived);
+  if (pool.length<2) return;
+  const target=last===null?elo(pool[Math.floor(Math.random()*pool.length)].id):last;
+  const first=pool[Math.floor(Math.random()*pool.length)];
+  const rivals=pool.filter(player=>player.id!==first.id&&player.id.replace(/-ranked$/,'')!==first.id.replace(/-ranked$/,''))
+    .sort((x,y)=>Math.abs(elo(x.id)-elo(first.id))-Math.abs(elo(y.id)-elo(first.id)));
+  const second=rivals[Math.floor(Math.random()*Math.min(3,rivals.length))];
+  if (!second) return;
+  const [white,black]=Math.random()<.5?[first,second]:[second,first];
   stopPending();
-  state.job={name:event.name,pairs:[{...pair,gameId:null}],index:0,control:event.standing&&(event.control==='blitz'||event.control==='unlimited')?'classical':event.control,rated:event.rated,event:event.id,running:true};
+  state.job={name:'Ranked match',pairs:[{id:uid(),white:white.id,black:black.id,gameId:null}],index:0,control:'classical',rated:true,event:'',arena:true,running:true};
   advanceJob();
   render();
 }
@@ -1057,7 +1071,7 @@ const actions = {
   'simulate':simulationDialog,
   'stop-job':()=>{if (state.job) {state.job.running=false;pause();save();render();}},
   'resume-job':()=>{
-    if (state.job && state.job.index<state.job.pairs.length) {state.job.running=true;advanceJob();go('arena');}
+    if (state.job && state.job.index<state.job.pairs.length) {state.job.running=true;advanceJob();go(state.job.event?'tournaments/'+state.job.event:'arena');}
     else toast('This queue has finished.');
   },
   'new-event':eventModal,
@@ -1067,7 +1081,7 @@ const actions = {
     const pairs=event.pairings.filter(pair=>!state.games.some(game=>game.event===event.id && game.pairing===pair.id));
     if (!pairs.length) return;
     if (state.job?.event===event.id && state.job.index<state.job.pairs.length) {
-      state.job.running=true;advanceJob();go('arena');
+      state.job.running=true;advanceJob();go('tournaments/'+event.id);
     } else beginJob(event.name,pairs,event.control,event.rated,event.id);
   },
   'import-pgn':()=>modal('Import a PGN','<form data-form="pgn"><label>Paste one completed or partial game<textarea name="text" required rows="6" spellcheck="false"></textarea></label>'+cancelFooter('Import replay')+'</form>'),
