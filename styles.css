@@ -357,3 +357,13 @@ dialog.game-over .dialog-head .icon-btn{position:absolute;right:10px;top:12px;ba
 .over-nums{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
 .over-nums .elo-change{font-size:22px}
 @media (prefers-reduced-motion:reduce){.over-bar{animation-duration:.01s}.over-end{animation-duration:.01s}}
+
+.corner-cards{position:fixed;inset:auto 0 0 0;pointer-events:none;z-index:50;display:block}
+.corner-card{position:fixed;bottom:14px;width:min(300px,calc(50vw - 20px));display:grid;gap:6px;padding:10px;background:var(--paper);color:var(--ink,inherit);border-radius:12px;box-shadow:0 8px 28px #0005;pointer-events:auto;animation:corner-in .35s ease-out}
+.corner-card.left{left:14px}.corner-card.right{right:14px}
+.corner-card.leaving{opacity:0;transform:translateY(14px);transition:.35s}
+.corner-head{display:flex;flex-direction:column;gap:1px}.corner-head b{font-size:15px}.corner-head span{font-size:11px;color:var(--muted)}
+.corner-card .over-card{padding:7px 9px}.corner-card .over-who strong{font-size:13px}
+.corner-card .over-card .avatar.big{width:30px;height:30px}.corner-card .over-tier{font-size:16px;padding:1px 7px}
+.corner-card .over-track{height:18px;margin:7px 0 3px}.corner-card .over-nums .elo-change{font-size:16px}.corner-card .over-end{font-size:14px}
+@keyframes corner-in{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}

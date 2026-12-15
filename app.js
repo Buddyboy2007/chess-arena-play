@@ -377,29 +377,54 @@ function finish(result, reason, move = null) {
   else if (viewingMatch()) setTimeout(()=>gameOver(game),700);
 }
 let overTimer=0;
+function overRow(game,player,color,index) {
+  const draw=game.result==='1/2-1/2';
+  const reason=game.reason||'';
+  const change=game.changes?.[player.id];
+  const delta=change?change.after-change.before:null;
+  const won=!draw && game.result===(color==='w'?'1-0':'0-1');
+  const rating=change?change.after:ratingStats(state,player,game.control,poolFor(game)).rating;
+  const shown=Math.round(rating);
+  const pct=Math.max(4,Math.min(100,shown/3000*100));
+  const col=/^#[0-9a-f]{6}$/i.test(player.color)?player.color:'#754bec';
+  const end=draw?'<span class="over-end draw" title="Draw">&#189;</span>':won?'<span class="over-end flag" title="Winner">&#127937;</span>':'<span class="over-end skull" title="Defeated">&#128128;</span>';
+  const why=draw?'Drew by '+reason.toLowerCase():won?'Won by '+reason.toLowerCase():'Lost by '+reason.toLowerCase();
+  const none=game.rated===false?'Exhibition':player.fixed?'Fixed':'\u2014';
+  return '<div class="over-card'+(won?' winner':'')+'" style="--pc:'+col+'">'+
+    '<div class="over-top">'+avatar(player,'big')+'<div class="over-who"><strong>'+esc(player.name)+'</strong><span>'+esc(why)+'</span></div>'+
+    '<b class="over-tier">'+esc(tier(shown))+'</b></div>'+
+    '<div class="over-track" style="--w:'+pct.toFixed(1)+'%;--d:'+(index*.25)+'s"><i class="over-bar"></i>'+end+'</div>'+
+    '<div class="over-nums"><span>'+fmt(shown)+' Elo'+(player.fixed?' \u00b7 Fixed':'')+'</span>'+
+    (delta===null?'<b class="elo-change none">'+none+'</b>':'<b class="elo-change '+(delta>0?'up':delta<0?'down':'none')+'">'+(delta>0?'+':delta<0?'\u2212':'\u00b1')+Math.abs(delta)+'</b>')+'</div></div>';
+}
+// Small end cards for the live boards slide in at the lower corners and vanish after 5-8 seconds.
+const announced=new WeakSet();
+function cornerToasts() {
+  if (!watchRoom) return;
+  watchRoom.matches.forEach((match,slot)=>{
+    const game=match.game;
+    if (!game?.result || announced.has(game)) return;
+    announced.add(game);
+    let host=document.querySelector('.corner-cards');
+    if (!host) {host=document.createElement('div');host.className='corner-cards';document.body.append(host);}
+    const side=slot%2?'right':'left';
+    const draw=game.result==='1/2-1/2';
+    const title=draw?'Draw':(game.result==='1-0'?game.white.name:game.black.name)+' won';
+    const el=document.createElement('div');
+    el.className='corner-card '+side;
+    el.innerHTML='<div class="corner-head"><b>'+esc(title)+'</b><span>Board '+(slot+1)+' \u00b7 '+esc((game.reason||'').toLowerCase())+'</span></div>'+overRow(game,game.white,'w',0)+overRow(game,game.black,'b',1);
+    host.append(el);
+    setTimeout(()=>{el.classList.add('leaving');setTimeout(()=>el.remove(),400);},5000+Math.random()*3000);
+  });
+}
+setInterval(cornerToasts,500);
 function gameOver(game) {
   if (state.live!==game || dialog.open) return;
   clearTimeout(overTimer);
   const draw=game.result==='1/2-1/2';
   const score=draw?'Draw':game.result==='1-0'?game.white.name+' won':game.black.name+' won';
   const reason=game.reason||'';
-  const row=(player,color,index)=>{
-    const change=game.changes?.[player.id];
-    const delta=change?change.after-change.before:null;
-    const won=!draw && game.result===(color==='w'?'1-0':'0-1');
-    const rating=change?change.after:ratingStats(state,player,game.control,poolFor(game)).rating;
-    const shown=Math.round(rating);
-    const pct=Math.max(4,Math.min(100,shown/3000*100));
-    const col=/^#[0-9a-f]{6}$/i.test(player.color)?player.color:'#754bec';
-    const end=draw?'<span class="over-end draw" title="Draw">&#189;</span>':won?'<span class="over-end flag" title="Winner">&#127937;</span>':'<span class="over-end skull" title="Defeated">&#128128;</span>';
-    const why=draw?'Drew by '+reason.toLowerCase():won?'Won by '+reason.toLowerCase():'Lost by '+reason.toLowerCase();
-    return '<div class="over-card'+(won?' winner':'')+'" style="--pc:'+col+'">'+
-      '<div class="over-top">'+avatar(player,'big')+'<div class="over-who"><strong>'+esc(player.name)+'</strong><span>'+esc(why)+'</span></div>'+
-      '<b class="over-tier">'+esc(tier(shown))+'</b></div>'+
-      '<div class="over-track" style="--w:'+pct.toFixed(1)+'%;--d:'+(index*.25)+'s"><i class="over-bar"></i>'+end+'</div>'+
-      '<div class="over-nums"><span>'+fmt(shown)+' Elo'+(player.fixed?' · Fixed':'')+'</span>'+
-      (delta===null?'<b class="elo-change none">'+(player.fixed?'Fixed':'—')+'</b>':'<b class="elo-change '+(delta>0?'up':delta<0?'down':'none')+'">'+(delta>0?'+':delta<0?'\u2212':'\u00b1')+Math.abs(delta)+'</b>')+'</div></div>';
-  };
+  const row=(player,color,index)=>overRow(game,player,color,index);
   modal(score,'<p class="over-reason">'+esc(reason)+' · '+(game.rated?'Ranked':'Casual')+'</p><div class="over-players">'+row(game.white,'w',0)+row(game.black,'b',1)+'</div>'+
     '<div class="form-actions over-actions">'+btn('close-dialog','Review')+btn('rematch','Rematch',null,'primary')+btn('new-play','New match')+'</div>');
   dialog.classList.add('game-over');
