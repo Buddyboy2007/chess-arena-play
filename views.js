@@ -3,7 +3,7 @@ import {imageSrc} from './images.js?v=img-2';
 import {sideIntents} from './intents.js?v=intent-1';
 import {boardPalettes} from './board-theme.js?v=forest-3';
 import {icons} from './icons.js';
-import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf} from './core.js?v=ranked-lock-3';
+import {engineBios, engineOrigins, engineLogos, smashIds, Chess, styles, presets, remaining, openingFor, tier, poolFor, ratingStats, rankedEloLocked, claimable, scoreOf} from './core.js?v=peak-1';
 import {evaluate, gradeLabels} from './engine.js';
 import {portraitInfo} from './portraits.js';
 import {canPublish} from './community.js';
@@ -376,7 +376,7 @@ export function rankingsPage(state,ui) {
     '<select data-filter="sort" aria-label="Sort rankings">'+[['rating','Current Elo'],['peak','Peak Elo'],['games','Most games'],['wins','Most wins']].map(a=>option(...a,ui.sort)).join('')+'</select></div>';
   return pageHead('Rankings','Compare local competitors across rating pools and time controls.')+actions+
     (rows.length?table(rows.map(({player,stat},index)=>'<tr><td>'+fmt(index+1)+'</td><td><a class="table-player" href="#players/'+esc(player.id)+'">'+avatar(player,'tiny')+esc(player.name)+'</a></td>'+
-      '<td>'+flag(player.country)+' '+esc(countryName(player.country))+'</td><td><strong>'+fmt(stat.rating)+'</strong>'+(player.fixed?' <span class="small muted" title="Fixed Elo">Fixed</span>':rankedEloLocked(player)?' <span class="small muted" title="Ranked Elo is locked">Locked</span>':player.rankedOf?' <span class="small muted" title="Ranked: moves with rated matches">Ranked</span>':stat.rated<10?' <span class="small muted" title="Provisional rating">P</span>':'')+(player.public?' <span class="small muted">Community</span>':'')+'</td><td>'+pill(tier(stat.rating),'violet')+'</td><td>'+stat.wins+'–'+stat.losses+'–'+stat.draws+'</td></tr>'),['Rank','Player','Country','Elo','Tier','W–L–D']):empty('search','No matching competitors','Choose different filters or clear the search.'));
+      '<td>'+flag(player.country)+' '+esc(countryName(player.country))+'</td><td><strong>'+fmt(stat.rating)+'</strong>'+(player.fixed?' <span class="small muted" title="Fixed Elo">Fixed</span>':rankedEloLocked(player)?' <span class="small muted" title="Ranked Elo is locked">Locked</span>':player.rankedOf?' <span class="small muted" title="Ranked: moves with rated matches">Ranked</span>':stat.rated<10?' <span class="small muted" title="Provisional rating">P</span>':'')+(player.public?' <span class="small muted">Community</span>':'')+'</td><td>'+fmt(stat.peak)+'</td><td>'+pill(tier(stat.rating),'violet')+'</td><td>'+stat.wins+'–'+stat.losses+'–'+stat.draws+'</td></tr>'),['Rank','Player','Country','Current Elo','Peak Elo','Tier','W–L–D']):empty('search','No matching competitors','Choose different filters or clear the search.'));
 }
 export function countriesPage(state,ui,code) {
   if (code) {

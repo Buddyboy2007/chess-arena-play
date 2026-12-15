@@ -333,7 +333,7 @@ export function ratingStats(state, player, control, pool) {
     ? Math.max(player.start,live?.elo ?? 0,...progress)
     : progress.at(-1) ?? live?.elo ?? player.start);
   return {games:matching.length+extra.g,wins:wins+extra.w,draws:draws+extra.d,losses:matching.length-wins-draws+extra.l,rated:progress.length,
-    rating,peak:Math.max(rating,player.start,live?.elo ?? 0,...progress),progress};
+    rating,peak:Math.max(rating,player.start,live?.peak ?? 0,live?.elo ?? 0,...progress),progress};
 }
 export function recordGame(state, game, result, reason, now = Date.now()) {
   if (game.result || state.games.some(entry => entry.id === game.id)) return false;
