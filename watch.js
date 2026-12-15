@@ -18,7 +18,7 @@ export function createWatchRoom(getPlayer, onChange) {
     if (!white || !black) return false;
     if (match.round%2) [white,black]=[black,white];
     match.round++;
-    match.game=newGame(white,black,{control:'classical',rated:false});
+    match.game=newGame(white,black,{control:'unlimited',rated:false});
     match.board=new Chess();
     match.finished=0;
     for (const san of match.setup.opening) {
@@ -134,7 +134,7 @@ export function createWatchRoom(getPlayer, onChange) {
         && current.game.moves.every((m,n)=>m.from===saved.moves[n].from && m.to===saved.moves[n].to);
       if (same) current.saved=saved;
       else {
-        const game=newGame(white,black,{control:'classical',rated:false});
+        const game=newGame(white,black,{control:'unlimited',rated:false});
         matches[i]={...current,game,board:new Chess(),saved,finished:0,local:false,pending:null};
       }
       if (!matches[i].moved) matches[i].moved=Date.now();
