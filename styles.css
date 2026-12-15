@@ -439,3 +439,6 @@ dialog.game-over .dialog-head .icon-btn{position:absolute;right:10px;top:12px;ba
 .rival-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .rival-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line,rgba(128,128,128,.25))}
 .rival-row:first-child{border-top:0}
+/* The winner card sits at the right edge so the finished board stays visible. */
+dialog.game-over{position:fixed;inset:50% 16px auto auto;margin:0;transform:translateY(-50%);width:min(340px,calc(100% - 28px))}
+dialog.game-over::backdrop{background:transparent}
