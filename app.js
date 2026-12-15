@@ -2,7 +2,7 @@ import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initia
   terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats} from './core.js?v=elo-7';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-26';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-27';
 import { newGame } from './core.js?v=elo-7';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-3';
@@ -840,6 +840,22 @@ function ensureStanding() {
   if (added) save();
 }
 // Keep one championship game playing whenever nothing else is.
+let manualPause=false, dogPly=-1, dogGame=null, dogAt=Date.now();
+// Watchdog: if the bot-vs-bot main match goes quiet for 12 s (lost timer, dead engine, stray pause), restart its thinking.
+setInterval(()=>{
+  const game=state.live;
+  if (!autoMain || manualPause || !game || game.result || route==='play') return;
+  if (game.white.type!=='bot' || game.black.type!=='bot') return;
+  if (game!==dogGame || game.moves.length!==dogPly) {dogGame=game;dogPly=game.moves.length;dogAt=Date.now();return;}
+  if (Date.now()-dogAt<12000) return;
+  dogAt=Date.now();
+  stopPending();
+  if (game.turnStarted===null) game.turnStarted=Date.now();
+  if (state.job && !state.job.running && state.job.pairs[state.job.index]?.gameId===game.id) state.job.running=true;
+  save();
+  scheduleAI();
+  if (viewingMatch()) render();
+},3000);
 function keepRunning() {
   ensureStanding();
   if (route==='play') return;
@@ -921,9 +937,11 @@ const actions = {
   'run':()=>{
     if (!viewingMatch()||!mode(state.live)||state.live.result) return;
     if (state.live.turnStarted!==null) {
+      manualPause=true;
       pause();
       if (state.job?.running) state.job.running=false;
     } else {
+      manualPause=false;
       const job=state.job;
       if (job?.pairs[job.index]?.gameId===state.live.id) job.running=true;
       state.live.turnStarted=Date.now();
