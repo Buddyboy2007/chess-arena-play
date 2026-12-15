@@ -1,9 +1,9 @@
 import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
-  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, rankedEloLocked, tier, poolFor} from './core.js?v=ranked-lock-2';
+  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, rankedEloLocked, rankedEloOverride, tier, poolFor} from './core.js?v=ranked-lock-3';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=ranked-lock-2';
-import { newGame } from './core.js?v=ranked-lock-2';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=ranked-lock-3';
+import { newGame } from './core.js?v=ranked-lock-3';
 import {starterImages} from './starter-images.js?v=1';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-5';
@@ -231,7 +231,7 @@ function render() {
   root.querySelectorAll('canvas[data-points]').forEach(graph);
   if (page==='arena') renderWatchRoom();
   const liveTours=root.querySelector('#live-tours');
-  if (liveTours) mountLiveTournaments(liveTours,{lookup:playerById,asset,avatar,meters:styleMeters,tier,rating:p=>state.liveRatings?.[p.id]?.elo??ratingStats(state,p,null,null).rating});
+  if (liveTours) mountLiveTournaments(liveTours,{lookup:playerById,asset,avatar,meters:styleMeters,tier,rating:p=>rankedEloOverride(p)??state.liveRatings?.[p.id]?.elo??ratingStats(state,p,null,null).rating});
   const creator = root.querySelector('form[data-form=player]');
   if (creator && !creator.elements.color.dataset.initialized) {
     creator.elements.color.value = randomColor();
@@ -275,7 +275,7 @@ let watchPaint=0, watchTimer=null, watchHtml='';
 let followChanged=Date.now(), followSlot=null, followSig='', followRef=null, followAuto=false, followDone=0;
 const slotGame=slot=>slot==='live'?state.live:(slot==null?null:watchRoom?.matches[+slot]?.game||null);
 const followedGame=()=>followRef;
-const eloOf=game=>[game.white,game.black].reduce((sum,p)=>sum+(watchRoom?.matches.ratings?.[p.id]?.elo??p.start??1200),0)/2;
+const eloOf=game=>[game.white,game.black].reduce((sum,p)=>sum+(rankedEloOverride(p)??watchRoom?.matches.ratings?.[p.id]?.elo??p.start??1200),0)/2;
 // Keeps followRef on the live game of the followed slot. Finished: stop here (Auto off) or hop to a similarly rated match (Auto on).
 function syncFollow() {
   if (followSlot==null) {followRef=null;return;}

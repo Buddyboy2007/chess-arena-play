@@ -1,7 +1,7 @@
 // Plays the three "Live AI matches" server-side so they continue when no one has the site open.
 // State lives in data/live-matches.json; the site reads it. Run by .github/workflows/live-matches.yml.
 import {readFileSync, writeFileSync, existsSync} from 'node:fs';
-import {Chess, starterPlayers, claimable, rankedEloLocked} from '../core.js';
+import {Chess, starterPlayers, claimable, rankedEloLocked, rankedEloOverride} from '../core.js';
 import {chooseMove, gradeMove} from '../engine.js';
 
 const FILE = new URL('../data/live-matches.json', import.meta.url);
@@ -44,6 +44,8 @@ const rating = (data, id) => (data.ratings[id] ??= {elo:roster[id].start, peak:r
 // Same Elo maths as the site's rated matches: K 40 while provisional, then 32, then 20 (16 above 2400).
 function rate(data, whiteId, blackId, result) {
   const w = rating(data, whiteId), b = rating(data, blackId);
+  w.elo = rankedEloOverride(roster[whiteId]) ?? w.elo;
+  b.elo = rankedEloOverride(roster[blackId]) ?? b.elo;
   const expected = 1 / (1 + 10 ** ((b.elo - w.elo) / 400));
   const score = result === '1/2-1/2' ? .5 : result === '1-0' ? 1 : 0;
   const k = r => r.games < 10 ? 40 : r.games < 30 ? 32 : r.elo >= 2400 ? 16 : 20;

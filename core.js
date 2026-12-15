@@ -307,13 +307,14 @@ export function timeoutResult(board) {
       ? ['1/2-1/2','Timeout with insufficient mating material']
       : [winner === 'w' ? '1-0' : '0-1','Timeout'];
 }
-const lockedRankedIds = new Set([
-  '14ac9a3c-080f-4037-b4bf-6153104f3595-ranked', // Cristóbal Henríquez Villagra
-  '14c68bf5-0579-4766-9ea9-bbc8c7c57bdf-ranked', // The Magnus Carlson
-  '3b7a887a-1a36-4e8d-992d-2a7fd768948c-ranked', // Rodrigo Vásquez Schroeder
-  'dbe6e214-1049-464f-9bee-7a568c35e1fa-ranked', // Daniel Dardha
+const lockedRankedRatings = new Map([
+  ['14ac9a3c-080f-4037-b4bf-6153104f3595-ranked', 2630], // Cristóbal Henríquez Villagra
+  ['14c68bf5-0579-4766-9ea9-bbc8c7c57bdf-ranked', null], // The Magnus Carlson
+  ['3b7a887a-1a36-4e8d-992d-2a7fd768948c-ranked', 2561], // Rodrigo Vásquez Schroeder
+  ['dbe6e214-1049-464f-9bee-7a568c35e1fa-ranked', null], // Daniel Dardha
 ]);
-export const rankedEloLocked = player => lockedRankedIds.has(player?.id);
+export const rankedEloLocked = player => lockedRankedRatings.has(player?.id);
+export const rankedEloOverride = player => lockedRankedRatings.get(player?.id) ?? undefined;
 
 // Preserve the rating displayed for games recorded under the previous floor rule.
 const usesHistoricRatingFloor = player => /magnus|cristobal|rodrigo/i.test(player.name);
@@ -328,8 +329,11 @@ export function ratingStats(state, player, control, pool) {
   // The shared 24/7 record (from the repository's live-matches.json) counts toward the ranked twins everywhere.
   const rec = player.rankedOf ? state.liveRecords?.[player.id] : null;
   const extra = rec ? {g:rec.games||0, w:rec.wins||0, d:rec.draws||0, l:rec.losses||0} : {g:0,w:0,d:0,l:0};
+  const rating=rankedEloOverride(player) ?? (usesHistoricRatingFloor(player)
+    ? Math.max(player.start,live?.elo ?? 0,...progress)
+    : progress.at(-1) ?? live?.elo ?? player.start);
   return {games:matching.length+extra.g,wins:wins+extra.w,draws:draws+extra.d,losses:matching.length-wins-draws+extra.l,rated:progress.length,
-    rating:usesHistoricRatingFloor(player) ? Math.max(player.start,live?.elo ?? 0,...progress) : progress.at(-1) ?? live?.elo ?? player.start, peak:Math.max(player.start,live?.elo ?? 0,...progress),progress};
+    rating,peak:Math.max(rating,player.start,live?.elo ?? 0,...progress),progress};
 }
 export function recordGame(state, game, result, reason, now = Date.now()) {
   if (game.result || state.games.some(entry => entry.id === game.id)) return false;
