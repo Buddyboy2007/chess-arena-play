@@ -309,8 +309,8 @@ function table(rows, columns) {
 }
 export function rankingsPage(state,ui) {
   const q = ui.rankSearch.trim().toLowerCase();
-  const rows = listRank(state,ui.control,ui.kind,ui.rankCountry,ui.pool,ui.sort).filter(({player})=>player.name.toLowerCase().includes(q));
-  const actions = '<div class="filters"><input data-filter="rankSearch" type="search" placeholder="Search competitors" aria-label="Search competitors" value="'+esc(ui.rankSearch)+'">'+
+  const rows = listRank(state,ui.control,ui.kind,ui.rankCountry,ui.pool,ui.sort).filter(({player})=>player.name.toLowerCase().includes(q)&&(ui.board==='fixed'?player.fixed:!player.fixed));
+  const actions = '<div class="filters"><select data-filter="board" aria-label="Ranking board">'+[['ranked','Ranked Elo'],['fixed','Fixed Elo']].map(a=>option(...a,ui.board||'ranked')).join('')+'</select><input data-filter="rankSearch" type="search" placeholder="Search competitors" aria-label="Search competitors" value="'+esc(ui.rankSearch)+'">'+
     '<select data-filter="control" aria-label="Time control">'+controlOptions(ui.control)+'</select>'+
     '<select data-filter="kind" aria-label="Competitor type">'+[['','All competitors'],['bot','Arena bots'],['human','Humans']].map(a=>option(...a,ui.kind)).join('')+'</select>'+
     '<select data-filter="pool" aria-label="Rating pool">'+[['bot-bot','AI vs AI pool'],['bot-human','Human vs AI pool'],['human-human','Human vs human pool']].map(a=>option(...a,ui.pool)).join('')+'</select>'+

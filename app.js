@@ -2,7 +2,7 @@ import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initia
   terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite } from './core.js?v=elo-3';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js?v=live-8';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js?v=live-9';
 import { newGame } from './core.js?v=elo-3';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-3';
@@ -33,7 +33,7 @@ let pieceDrag;
 let blockDragClick = false;
 let droppedMove = false;
 const ui = {compact:false,mobile:false,zoom:false,flip:false,selected:null,focusSquare:'e2',tab:'Moves',ply:null,replay:false,suggestion:'',
-  playerSearch:'',rankSearch:'',countrySearch:'',historySearch:'',control:'rapid',kind:'bot',rankCountry:'',pool:'bot-bot',sort:'rating'};
+  playerSearch:'',rankSearch:'',board:'ranked',countrySearch:'',historySearch:'',control:'rapid',kind:'bot',rankCountry:'',pool:'bot-bot',sort:'rating'};
 
 function restoreState() {
   try {
