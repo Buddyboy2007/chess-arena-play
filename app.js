@@ -20,15 +20,26 @@ const storageKey = 'chess-arena-v1';
 const playerById = id => state.players.find(player=>player.id===id);
 // Junk characters (names like 1111111…) and their Ranked twins are hidden everywhere and dropped from any live match.
 const isJunk = player => /^\s*1{6,}/.test(player.name||'');
-// Community characters play as themselves: they never get a separate "(Ranked)" copy.
-function dropCommunityTwins() {
-  const community=new Set(state.players.filter(p=>!p.rankedOf&&(p.sharedOnly||p.public||p.publishKey)).map(p=>p.id));
-  const before=state.players.length;
-  state.players=state.players.filter(p=>!(p.rankedOf&&community.has(p.rankedOf)));
-  return state.players.length!==before;
+// Every chess bot (starter, created or community) has a Fixed version and a Ranked twin that share one picture.
+function ensureBotTwins(list) {
+  let changed=false;
+  const byId=new Map(list.map(p=>[p.id,p]));
+  for (const base of [...list]) {
+    if (base.type!=='bot'||base.engine||base.rankedOf) continue;
+    if (!base.fixed) {base.fixed=true;changed=true;}
+    let twin=byId.get(base.id+'-ranked');
+    if (!twin) {
+      twin={...structuredClone(base),id:base.id+'-ranked',name:base.name+' (Ranked)',rankedOf:base.id,fixed:false,public:false,publishKey:undefined,sharedOnly:false,version:1};
+      list.push(twin); byId.set(twin.id,twin); changed=true;
+    }
+    if (!!twin.archived!==!!base.archived) {twin.archived=base.archived;changed=true;}
+    const image=base.image||twin.image;
+    if (image && (base.image!==image||twin.image!==image)) {base.image=image;twin.image=image;changed=true;}
+  }
+  return changed;
 }
 function hideJunk() {
-  dropCommunityTwins();
+  ensureBotTwins(state.players);
   let hit=false;
   for (const player of state.players) if (isJunk(player) && !player.archived) {player.archived=true;hit=true;}
   const live=state.live;
@@ -102,9 +113,8 @@ function restoreState() {
           if (player.type!=='bot') continue;
           if (!player.engine) player.attrs=attributesForStyle(player.style);
           if (player.engine) continue;
-          if (!player.rankedOf && !player.sharedOnly && !player.public && !player.publishKey && !saved.players.some(entry=>entry.id===player.id+'-ranked'))
-            saved.players.push({...structuredClone(player),id:player.id+'-ranked',name:player.name+' (Ranked)',rankedOf:player.id,fixed:false,public:false,publishKey:undefined,version:1});
         }
+        ensureBotTwins(saved.players);
         for (const seat of [saved.live?.white,saved.live?.black]) if (seat?.type==='bot' && !seat.engine) seat.attrs=attributesForStyle(seat.style);
         if (saved.live.id==='arena-demo' && saved.live.white.id!=='lancero') saved.live=initialState().live;
         return saved;
@@ -116,9 +126,9 @@ function restoreState() {
 const forestLink = new URLSearchParams(location.search).get('board')==='forest';
 state = applyForestRelease(restoreState(),forestLink);
 // Once per device, give the starter Ranked twins their pictures, so the website and the app match. A later upload replaces it.
-if (!state.starterImages1) {
-  for (const player of state.players) if (starterImages[player.id]) player.image=starterImages[player.id];
-  state.starterImages1=true;
+if (!state.starterImages2) {
+  for (const player of state.players) { const key=player.id.endsWith('-ranked')?player.id:player.id+'-ranked'; if (starterImages[key]) player.image=starterImages[key]; }
+  state.starterImages2=true;
 }
 rules = loadGame(state.live);
 externalize(state.players);
@@ -1278,7 +1288,7 @@ const formActions = {
       start,image,type,style,attrs,version:existing?existing.version+Number(!!changed):1};
     if (existing) state.players[state.players.indexOf(existing)]=player;
     else state.players.push(player);
-    if (type==='bot' && !engine && !player.rankedOf && !player.sharedOnly && !player.public && !player.publishKey) syncRankedTwin(player);
+    if (type==='bot' && !engine && !player.rankedOf) syncRankedTwin(player);
     save();
     if (dialog.open) dialog.close();
     go('players/'+id);
