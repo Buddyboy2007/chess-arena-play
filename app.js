@@ -1320,3 +1320,8 @@ setInterval(()=>{
   liveSig=sig;
   el.outerHTML=liveCardHtml(g,state.palette);
 },500);
+
+// Browsers keep audio locked until a gesture: arm the main match's board sounds on the first click, tap or key press.
+for (const type of ['pointerdown','keydown','touchstart']) {
+  document.addEventListener(type,()=>{if (boardSound()) armBoardAudio();},{passive:true});
+}
