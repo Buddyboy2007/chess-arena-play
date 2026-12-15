@@ -114,7 +114,7 @@ function seatBar(state, game, color, board, bottom = false) {
   const time = turn ? remaining(game,color) : game.clocks[color];
   return '<div class="player-bar '+(bottom?'bottom':'')+'">'+avatar(player)+'<div class="player-copy"><strong>'+
     '<span class="name">'+esc(player.name)+'</span><span class="flag" title="'+esc(countryName(player.country))+'">'+flag(player.country)+'</span></strong>'+
-    '<div class="player-meta">'+(player.engine?'AI · CPU':player.type==='bot'?'Arena bot':'Human')+' <span aria-hidden="true">·</span> '+fmt(rating)+' Elo'+(player.fixed?' · Fixed':player.rankedOf?' · Ranked':'')+'</div></div>'+
+    '<div class="player-meta">'+(player.engine?'AI · CPU':player.type==='bot'?'Chess Bot':'Human')+' <span aria-hidden="true">·</span> '+fmt(rating)+' Elo'+(player.fixed?' · Fixed':player.rankedOf?' · Ranked':'')+'</div></div>'+
     '<time data-clock="'+color+'" class="clock '+(turn?'active ':'')+(time!==null&&time<15000?'low':'')+'">'+clockText(time)+'</time></div>';
 }
 function gradeTag(grade, compact = false) {
@@ -207,7 +207,7 @@ export function matchPage(state, ui, game, rules, page) {
   const running = game.turnStarted!==null && !game.result;
   const isBots = game.white.type==='bot' && game.black.type==='bot';
   const title = readOnly?game.white.name+' vs. '+game.black.name:page==='play'?'Play chess':'AI Arena';
-  const subtitle = readOnly?'Replay every move and review the position.':page==='play'?'Play locally with a friend or face an Arena bot.':'Watch your chess bots compete in real time.';
+  const subtitle = readOnly?'Replay every move and review the position.':page==='play'?'Play locally with a friend or face a Chess Bot or an AI.':'Watch your chess bots compete in real time.';
   const topAction = readOnly?btn('pgn','Download PGN','download','soft'):btn(page==='play'?'new-play':'new-match','New match','plus','primary');
   const status = game.result?'Completed':running?'In progress':game.moves.length?'Paused':'Ready';
   return pageHead(title,subtitle,topAction)+'<div class="match-grid"><section class="card board-card '+(ui.zoom?'zoomed':'')+'">'+
@@ -283,7 +283,7 @@ export function profilePage(state,player) {
   const fixedStat=statOf(fixedPlayer), rankedStat=statOf(rankedPlayer);
   const eloBox=(label,s,p)=>s?'<div class="elo-box'+(p.id===player.id?' current':'')+'"><span>'+label+'</span><strong>'+fmt(s.rating)+'</strong>'+pill(tier(s.rating),'violet')+'<small>Peak '+fmt(s.peak)+'</small></div>':'';
   const recent = state.games.filter(game=>game.white.id===player.id||game.black.id===player.id).slice(-6).reverse();
-  return pageHead(player.name,flag(player.country)+' '+countryName(player.country)+' · '+(player.type==='bot'?'Arena bot':'Human'),player.sharedOnly?'':btn('edit-player','Edit profile','settings','soft','data-id="'+esc(player.id)+'"'))+
+  return pageHead(player.name,flag(player.country)+' '+countryName(player.country)+' · '+(player.engine?'AI':player.type==='bot'?'Chess Bot':'Human'),player.sharedOnly?'':btn('edit-player','Edit profile','settings','soft','data-id="'+esc(player.id)+'"'))+
     (canPublish(player)?'<section class="card section-card"><h2>Community roster</h2><p>'+
       (player.public?'This character is visible to other players.':'Publish this character so other players can see and use it.')+'</p>'+
       btn(player.public?'unpublish-player':'publish-player',player.public?'Remove from community':'Publish character',player.public?null:'upload','soft','data-id="'+esc(player.id)+'"')+'</section>':'')+
@@ -300,7 +300,7 @@ export function creatorForm(player = null) {
     '<meter min="0" max="100" value="'+value+'" data-style-meter="'+key+'" aria-label="'+esc(label)+'">'+value+'%</meter></div>').join('');
   return '<form data-form="player" data-id="'+esc(player?.id || '')+'">'+
     '<div class="form-row"><label>Player name<input name="name" required maxlength="40" value="'+esc(fields.name)+'" autocomplete="off"></label><label>Nickname <span class="small muted">Optional</span><input name="nickname" maxlength="30" value="'+esc(fields.nickname || '')+'"></label></div>'+
-    (player?'':'<label>Character type<select name="kind"><option value="bot">Bot (gets a Ranked version)</option><option value="player">Player</option><option value="ai">AI (fixed score, Engine Championship)</option></select></label>')+'<div class="form-row"><label>Country<select name="country">'+countryOptions(fields.country)+'</select></label>'+
+    (player?'':'<label>Character type<select name="kind"><option value="bot">Chess Bot (gets a Ranked version)</option><option value="player">Player</option><option value="ai">AI (fixed score, Engine Championship)</option></select></label>')+'<div class="form-row"><label>Country<select name="country">'+countryOptions(fields.country)+'</select></label>'+
     '<label>Starting Elo<input name="start" type="number" min="100" max="5000" value="'+fields.start+'" required '+(player?'readonly':'')+'></label></div>'+
     '<div class="form-row"><label>Frame color<div class="color-picker"><input name="color" aria-label="Frame color" type="color" value="'+esc(fields.color)+'">'+btn('random-color','Random','shuffle')+'</div></label>'+
     '<label>Your profile image <span class="small muted">Optional</span><input name="image" type="file" accept="image/png,image/jpeg,image/webp">'+(player?.image?'<span class="check-row"><input type="checkbox" name="removeImage"> Remove current image</span>':Number.isInteger(player?.portrait)?'<span class="check-row"><input type="checkbox" name="removeImage"> Remove roster image</span>':'')+'</label></div>'+
@@ -311,7 +311,7 @@ export function creatorForm(player = null) {
     '<p class="form-error" role="alert"></p><div class="form-actions"><button type="submit" class="button primary">'+(player?'Save profile':'Create player')+'</button></div></form>';
 }
 export function creatorPage() {
-  return pageHead('Create a player','Give an Arena bot its own identity and playing style.')+
+  return pageHead('Create a player','Give a Chess Bot, Player or AI its own identity and playing style.')+
     '<div class="profile-edit-grid"><section class="card section-card">'+creatorForm()+'</section><aside class="card section-card"><h2>Profile preview</h2>'+
     '<div id="profile-preview" class="profile-line"></div><p>Choose a frame color and optionally upload an image. Each match saves the bot configuration used for that game.</p></aside></div>';
 }
@@ -320,10 +320,10 @@ function table(rows, columns) {
 }
 export function rankingsPage(state,ui) {
   const q = ui.rankSearch.trim().toLowerCase();
-  const rows = listRank(state,ui.control,ui.kind,ui.rankCountry,ui.pool,ui.sort).filter(({player})=>player.name.toLowerCase().includes(q)&&(ui.board==='fixed'?player.fixed:!player.fixed));
+  const rows = listRank(state,ui.control,ui.kind==='ai'?'bot':ui.kind,ui.rankCountry,ui.pool,ui.sort).filter(({player})=>player.name.toLowerCase().includes(q)&&(ui.kind==='ai'?player.engine:ui.kind==='bot'?!player.engine:true)&&(ui.board==='fixed'?player.fixed:!player.fixed));
   const actions = '<div class="filters"><select data-filter="board" aria-label="Ranking board">'+[['ranked','Ranked Elo'],['fixed','Fixed Elo']].map(a=>option(...a,ui.board||'ranked')).join('')+'</select><input data-filter="rankSearch" type="search" placeholder="Search competitors" aria-label="Search competitors" value="'+esc(ui.rankSearch)+'">'+
     '<select data-filter="control" aria-label="Time control">'+controlOptions(ui.control)+'</select>'+
-    '<select data-filter="kind" aria-label="Competitor type">'+[['','All competitors'],['bot','Arena bots'],['human','Humans']].map(a=>option(...a,ui.kind)).join('')+'</select>'+
+    '<select data-filter="kind" aria-label="Competitor type">'+[['','All competitors'],['bot','Chess Bots'],['ai','AIs'],['human','Humans']].map(a=>option(...a,ui.kind)).join('')+'</select>'+
     '<select data-filter="pool" aria-label="Rating pool">'+[['bot-bot','AI vs AI pool'],['bot-human','Human vs AI pool'],['human-human','Human vs human pool']].map(a=>option(...a,ui.pool)).join('')+'</select>'+
     '<select data-filter="rankCountry" aria-label="Country">'+option('','All countries',ui.rankCountry)+countryOptions(ui.rankCountry)+'</select>'+
     '<select data-filter="sort" aria-label="Sort rankings">'+[['rating','Current Elo'],['peak','Peak Elo'],['games','Most games'],['wins','Most wins']].map(a=>option(...a,ui.sort)).join('')+'</select></div>';
