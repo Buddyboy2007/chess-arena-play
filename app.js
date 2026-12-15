@@ -1,9 +1,9 @@
 import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
-  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, rankedEloLocked, rankedEloOverride, tier, poolFor} from './core.js?v=cat-1-s-a';
+  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, rankedEloLocked, rankedEloOverride, tier, poolFor} from './core.js?v=cat-1-s-a-x';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, archivePage, tournamentsPage, settingsPage, rivalPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=cat-1-s-a';
-import { newGame } from './core.js?v=cat-1-s-a';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, archivePage, tournamentsPage, settingsPage, rivalPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=cat-1-s-a-x';
+import { newGame } from './core.js?v=cat-1-s-a-x';
 import {starterImages} from './starter-images.js?v=1';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-5';
@@ -57,9 +57,9 @@ const allowedPages = ['arena','rival','play','home','players','create','rankings
 let route = getRoute();
 let state;
 const SPEEDUP=3;
-// Speedrun: bot-vs-bot arena matches play at 100x until switched off.
+// Speedrun: bot-vs-bot arena matches play at 1000x until switched off.
 let speedOn=localStorage.getItem('chess-arena-speedrun')==='on';
-const SPEEDRUN=100;
+const SPEEDRUN=1000;
 const speedrunning=game=>speedOn && game.white.type==='bot' && game.black.type==='bot';
 let autoMain=localStorage.getItem('chess-arena-auto')!=='off';
 const autoModes=['players','ai','both'];
