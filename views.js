@@ -33,7 +33,7 @@ function engineLogo(player) {
   return 'data:image/svg+xml;utf8,'+encodeURIComponent(svg);
 }
 const engineInitials = name => { const words=name.replace(/[^A-Za-z0-9 ]/g,'').trim().split(/\s+/); return (words.length>1?words.map(w=>w[0]).join(''):name.slice(0,2)).slice(0,3); };
-const logoIds = new Set(engineLogos);
+const logoIds = new Set([...engineLogos,...smashIds]);
 // Every character without a picture gets a generated portrait badge (cached, so it is built once).
 const badgeCache = new Map();
 function badgeArt(player,color) {
@@ -54,7 +54,7 @@ export function avatar(player, classes = '') {
   const image = imageSrc(player.image);
   const portrait = portraitInfo(player.portrait);
   const provided = portrait ? '<span class="art" style="background-image:url(\''+asset(portrait.path)+'\');background-size:'+portrait.sizing+';background-position:'+portrait.position+'"></span>' : esc(initials(player.name));
-  if (player.engine && !image && logoIds.has(player.id) || player.engine && !image && !smashIds.includes(player.id)) return '<span class="avatar cpu '+classes+'" aria-hidden="true" style="--avatar:'+color+'"><img src="'+(logoIds.has(player.id)?asset('ai/'+player.id+'.png'):engineLogo(player))+'" alt="" onerror="this.onerror=null;this.src=this.dataset.f" data-f="'+engineLogo(player)+'"><i class="cpu-mark">'+(player.llm?'LLM':'CPU')+'</i></span>';
+  if (player.engine && !image) return '<span class="avatar cpu '+classes+'" aria-hidden="true" style="--avatar:'+color+'"><img src="'+(logoIds.has(player.id)?asset('ai/'+player.id+'.png'):engineLogo(player))+'" alt="" onerror="this.onerror=null;this.src=this.dataset.f" data-f="'+engineLogo(player)+'"><i class="cpu-mark">'+(player.llm?'LLM':'CPU')+'</i></span>';
   return '<span class="avatar '+(player.engine?'cpu ':'')+classes+'" aria-hidden="true" style="--avatar:'+color+'">'+(image ? '<img src="'+image+'" alt="" decoding="async">' : portrait ? provided : '<img src="'+badgeArt(player,color)+'" alt="" decoding="async">')+(player.engine?'<i class="cpu-mark">'+(player.llm?'LLM':'CPU')+'</i>':'')+'</span>';
 }
 export const option = (value,label,selected) => '<option value="'+esc(value)+'"'+(value === selected?' selected':'')+'>'+esc(label)+'</option>';
