@@ -1,4 +1,4 @@
-// Plays two tournaments around the clock, one ply every 10 seconds each. Plies are computed ahead of time and stamped
+// Plays two tournaments around the clock, one ply every 3 seconds each. Plies are computed ahead of time and stamped
 // with the moment they should appear, so the boards keep moving between commits.
 // State lives in data/tournaments.json; the Tournaments page reads it. Run by .github/workflows/tournaments.yml.
 import {readFileSync, writeFileSync, existsSync} from 'node:fs';
@@ -8,14 +8,16 @@ import {chooseMove} from '../engine.js';
 const FILE = new URL('../data/tournaments.json', import.meta.url);
 const ARCHIVE = new URL('../data/tournament-archive.json', import.meta.url);
 const RUN_MS = Number(process.env.RUN_SECONDS ?? 270) * 1000;
-const PLY_MS = Number(process.env.PLY_SECONDS ?? 10) * 1000;
+const PLY_MS = Number(process.env.PLY_SECONDS ?? 3) * 1000;
 const MOVE_LIMIT = 160, LOOKAHEAD_MS = 12 * 60 * 1000, GAP_MS = 20000;
 const roster = Object.fromEntries(starterPlayers.map(p => [p.id, p]));
 const MELEE = ['fox','falco','marth','sheik','jigglypuff','peach','captainfalcon','iceclimbers','drmario','pikachu','samus','ganondorf','luigi','mario','younglink','link','donkeykong','yoshi','zelda','roy','gameandwatch','ness','bowser','kirby','pichu','mewtwo'].map(id => 'melee-' + id);
 const RANKED = starterPlayers.filter(p => p.id.endsWith('-ranked') && !p.engine).map(p => p.id);
+const ENGINES = starterPlayers.filter(p => p.engine && !p.melee).map(p => p.id);
 const defs = [
   {id:'ranked-cup', name:'Ranked Cup', pool:RANKED},
   {id:'melee-invitational', name:'Melee Invitational', pool:MELEE},
+  {id:'engine-open', name:'Engine Open', pool:ENGINES},
 ].map(d => ({...d, pool:d.pool.filter(id => roster[id] && !id.startsWith('evil-jordan'))})); // Evil Jordan is too strong for any tournament
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));

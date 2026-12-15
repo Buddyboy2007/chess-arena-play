@@ -1,8 +1,8 @@
 // The two 24/7 tournaments shown on the Tournaments page. The server job plays a ply every 10 s; this page
-// fetches the recording and steps each board one ply every 10 s, updating in place (never re-rendering the page).
+// fetches the recording and steps each board one ply every 3 s, updating in place (never re-rendering the page).
 import {Chess} from './core.js?v=elo-13';
 const SITE_FEED='https://buddyboy2007.github.io/chess-arena-play/data/tournaments.json';
-const STEP=10000, FETCH=30000;
+const STEP=3000, FETCH=30000;
 const esc=text=>String(text).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let opts={}, data=null, fetchedAt=0, timer=null, host=null, lookup=()=>null, assetOf=p=>'./assets/'+p;
 
@@ -82,5 +82,5 @@ export function mountLiveTournaments(element,options) {
     else host.innerHTML='<p class="muted">Live tournaments are not available yet.</p>';
   };
   if (data) {host.innerHTML=data.tournaments.map(card).join('');paint();} else start();
-  clearInterval(timer);timer=setInterval(tick,2000);
+  clearInterval(timer);timer=setInterval(tick,1000);
 }
