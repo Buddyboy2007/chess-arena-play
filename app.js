@@ -2,11 +2,11 @@ import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initia
   terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite } from './core.js?v=elo-3';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
-  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js?v=live-4';
+  shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView } from './views.js?v=live-5';
 import { newGame } from './core.js?v=elo-3';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-3';
-import {createWatchRoom} from './watch.js?v=live-3';
+import {createWatchRoom} from './watch.js?v=live-4';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-2';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js';
 
@@ -577,13 +577,22 @@ function replay() {
   ui.replay=true;
   if (ui.ply===null) seek(0);
   else render();
-  replayTimer=setInterval(()=>{
-    if (ui.ply===null || !findViewGame() || ui.ply+1>=findViewGame().moves.length) {
-      clearInterval(replayTimer);
+  const delayFor=(g,ply)=>{
+    const m=g.moves[ply], p=g.moves[ply-1];
+    const real=m?.at&&p?.at?m.at-p.at:m?.ms;
+    return Math.min(12000,Math.max(400,Number.isFinite(real)&&real>0?real:1500));
+  };
+  const stepReplay=()=>{
+    const g=findViewGame();
+    if (ui.ply===null || !g || ui.ply+1>=g.moves.length) {
       ui.replay=false;
-      seek(findViewGame()?.moves.length || 0);
-    } else seek(ui.ply+1);
-  },600);
+      seek(g?.moves.length || 0);
+      return;
+    }
+    seek(ui.ply+1);
+    replayTimer=setTimeout(stepReplay,delayFor(g,ui.ply));
+  };
+  replayTimer=setTimeout(stepReplay,delayFor(game,ui.ply??0));
 }
 function swapGame(game, start, page) {
   stopPending();
@@ -602,11 +611,11 @@ function swapGame(game, start, page) {
 const cancelFooter = (submit) => '<p class="form-error" role="alert"></p><div class="form-actions">'+btn('close-dialog','Cancel')+'<button class="button primary" type="submit">'+esc(submit)+'</button></div>';
 function newMatch(isPlay) {
   const bots=visiblePlayers().filter(player=>player.type==='bot');
-  const players=isPlay?visiblePlayers():bots;
+  const players=visiblePlayers();
   const page=isPlay?'play':'arena';
   modal(isPlay?'Start a chess match':'New AI match',
-    '<form data-form="match" data-page="'+page+'"><div class="form-row"><label>White<select name="white">'+playerOptions(players,isPlay?'local':bots[0]?.id)+'</select></label>'+
-    '<label>Black<select name="black">'+playerOptions(players,isPlay?bots[0]?.id:bots[1]?.id)+'</select></label></div>'+
+    '<form data-form="match" data-page="'+page+'"><div class="form-row"><label>'+(isPlay?'White':'Player 1')+'<select name="white">'+playerOptions(players,isPlay?'local':bots[0]?.id)+'</select></label>'+
+    '<label>'+(isPlay?'Black':'Player 2')+'<select name="black">'+playerOptions(players,isPlay?bots[0]?.id:bots[1]?.id)+'</select></label></div>'+
     '<div class="form-row"><label>Time control<select name="control">'+controlOptions('rapid')+'</select></label><label class="check-row"><input name="rated" type="checkbox" '+(isPlay?'':'checked')+'> Rated match</label></div>'+
     '<label>Starting position <span class="small muted">Optional FEN</span><input name="fen" spellcheck="false" placeholder="Standard starting position"></label>'+
     (!state.live.result && state.live.moves.length && state.live.id!=='arena-demo'?'<p class="note">Starting a match replaces the unfinished board.</p>':'')+cancelFooter('Start match')+'</form>');

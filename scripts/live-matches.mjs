@@ -70,7 +70,7 @@ function step(data, match) {
   const choice = player && chooseMove(board.fen(), player, match.moves.length, null);
   if (!choice) return settle(data, match, '1/2-1/2', 'No move available');
   const m = board.move({from:choice.from, to:choice.to, promotion:choice.promotion});
-  match.moves.push({from:m.from, to:m.to, promotion:m.promotion, san:m.san});
+  match.moves.push({from:m.from, to:m.to, promotion:m.promotion, san:m.san, at:Date.now()});
   if (board.isCheckmate()) settle(data, match, m.color === 'w' ? '1-0' : '0-1', 'Checkmate');
   else if (board.isStalemate()) settle(data, match, '1/2-1/2', 'Stalemate');
   else if (board.isInsufficientMaterial()) settle(data, match, '1/2-1/2', 'Insufficient material');
@@ -79,6 +79,7 @@ function step(data, match) {
 }
 
 const data = load();
+data.from = Date.now();
 const end = Date.now() + RUN_MS;
 const save = () => { data.updated = new Date().toISOString(); writeFileSync(FILE, JSON.stringify(data) + '\n'); };
 while (Date.now() < end) {

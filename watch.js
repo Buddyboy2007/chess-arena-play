@@ -81,15 +81,44 @@ export function createWatchRoom(getPlayer, onChange) {
   }
   let remote=false;
   let loadedAt=0;
+  let lag=null;
+  const playhead=()=>Date.now()-lag;
+  function reveal(match,move) {
+    const before=match.board.fen();
+    appendMove(match.game,match.board,{from:move.from,to:move.to,promotion:move.promotion},null,0);
+    const last=match.game.moves.at(-1);
+    try {last.eval=evaluate(match.board);last.grade=gradeMove(before,last);} catch {}
+  }
+  function advance(match) {
+    const saved=match.saved;
+    if (!saved || !match.game) return false;
+    let changed=false;
+    while (match.game.moves.length<saved.moves.length && (saved.moves[match.game.moves.length].at??0)<=playhead()) {
+      reveal(match,saved.moves[match.game.moves.length]);
+      changed=true;
+    }
+    if (saved.result && !match.game.result && match.game.moves.length===saved.moves.length) {
+      [match.game.result,match.game.reason]=[saved.result,saved.reason];
+      match.finished=Date.now();
+      changed=true;
+    }
+    return changed;
+  }
   function applyRemote(data) {
+    if (lag===null) lag=Date.now()-(data.from||Date.parse(data.updated)-270000);
     data.matches.forEach((saved,i)=>{
       const white=getPlayer(saved.white), black=getPlayer(saved.black);
       if (!white || !black) return;
-      const game=newGame(white,black,{control:'unlimited',rated:false});
-      const board=new Chess();
-      for (const move of saved.moves) appendMove(game,board,{from:move.from,to:move.to,promotion:move.promotion},null,0);
-      if (saved.result) [game.result,game.reason]=[saved.result,saved.reason];
-      matches[i]={...matches[i],game,board,finished:saved.finished?Date.now():0};
+      const current=matches[i];
+      const same=current.game && current.game.white.id===saved.white && current.game.black.id===saved.black
+        && current.game.moves.length<=saved.moves.length
+        && current.game.moves.every((m,n)=>m.from===saved.moves[n].from && m.to===saved.moves[n].to);
+      if (same) current.saved=saved;
+      else {
+        const game=newGame(white,black,{control:'unlimited',rated:false});
+        matches[i]={...current,game,board:new Chess(),saved,finished:0};
+      }
+      advance(matches[i]);
     });
     matches.records=data.records||{};
     matches.ratings=data.ratings||{};
@@ -111,7 +140,11 @@ export function createWatchRoom(getPlayer, onChange) {
   refresh();
   const localTick=tick;
   return {matches,tick:()=>{
-    if (remote) {if (Date.now()-loadedAt>30000) refresh();return;}
+    if (remote) {
+      if (Date.now()-loadedAt>30000) refresh();
+      if (matches.map(advance).some(Boolean)) onChange();
+      return;
+    }
     localTick();
   }};
 }

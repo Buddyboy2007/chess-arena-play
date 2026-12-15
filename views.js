@@ -223,7 +223,7 @@ export function watchRoomView(matches, active, palette) {
   return '<div class="watch-heading"><h2>Live AI matches</h2><p>Three games play around the clock, whether or not anyone is watching.</p></div>'+
     '<div class="watch-tabs" role="tablist" aria-label="Live matches">'+buttons+'</div>'+
     '<div class="watch-content" id="watch-panel" role="tabpanel" aria-labelledby="watch-tab-'+active+'"><div class="watch-board">'+boardView({},position,palette,false,true)+'</div>'+
-    '<div class="watch-info">'+playerLine(current.black,'Black')+playerLine(current.white,'White')+
+    '<div class="watch-info">'+playerLine(current.black,'Player 2')+playerLine(current.white,'Player 1')+
     '<p class="watch-last">'+(current.result?esc(current.result+' · '+current.reason):
       (position.board.turn()==='w'?'White':'Black')+' to move · '+esc(current.moves.at(-1)?.san||'Starting position'))+'</p></div></div>';
 }
