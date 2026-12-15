@@ -49,6 +49,11 @@ function restoreState() {
           if (base) {player.portrait=base.portrait; player.color=base.color;}
         }
         saved.players.unshift(...added);
+        // Characters named after a known engine (e.g. "Stockfish 19") are AIs: fixed, CPU-marked, no Ranked twin.
+        const engineWords=new Set(starterPlayers.filter(p=>p.engine).map(p=>p.name.toLowerCase().split(/[\s-]/)[0]));
+        for (const player of saved.players) if (player.type==='bot' && !player.rankedOf && !player.engine && engineWords.has(player.name.toLowerCase().split(/[\s-]/)[0])) {player.engine=true; player.fixed=true;}
+        const engineIds=new Set(saved.players.filter(p=>p.engine).map(p=>p.id));
+        saved.players=saved.players.filter(p=>!(p.rankedOf && engineIds.has(p.rankedOf)));
         for (const player of [...saved.players]) {
           if (player.type!=='bot') continue;
           if (!player.engine) player.attrs=attributesForStyle(player.style);
