@@ -420,3 +420,17 @@ dialog.game-over .dialog-head .icon-btn{position:absolute;right:10px;top:12px;ba
 .lt-table{display:grid;gap:3px;font-size:13px}
 .lt-table span{display:flex;justify-content:space-between}
 @media (prefers-reduced-motion:reduce){.lt-live b{animation:none}}
+.lt-stage{display:grid;grid-template-columns:minmax(88px,1fr) minmax(0,2.4fr) minmax(88px,1fr);gap:10px;align-items:start}
+.lt-wrap{grid-template-columns:repeat(auto-fit,minmax(520px,1fr))}
+.lt-side{display:grid;gap:3px;justify-items:center;text-align:center;font-size:12px;min-width:0}
+.lt-side strong{font-size:13px;line-height:1.2}
+.lt-chip .avatar{width:56px;height:56px}
+.lt-sub{opacity:.7}
+.lt-rec{font-weight:800}
+.lt-stats{display:grid;gap:3px;width:100%;margin-top:4px}
+.lt-stat{display:grid;grid-template-columns:1fr 34px 16px;gap:4px;align-items:center;text-align:left;font-size:10px}
+.lt-stat em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lt-stat i{height:5px;border-radius:3px;background:#8884;overflow:hidden}
+.lt-stat b{display:block;height:100%;background:#769656}
+.lt-stat u{text-decoration:none;opacity:.7}
+@media (max-width:640px){.lt-wrap{grid-template-columns:1fr}.lt-stage{grid-template-columns:1fr}.lt-side{grid-template-columns:auto 1fr;justify-items:start;text-align:left}}

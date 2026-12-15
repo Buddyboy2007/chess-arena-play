@@ -1,10 +1,10 @@
 // The two 24/7 tournaments shown on the Tournaments page. The server job plays a ply every 10 s; this page
 // fetches the recording and steps each board one ply every 10 s, updating in place (never re-rendering the page).
-import {Chess} from './core.js?v=elo-9';
+import {Chess} from './core.js?v=elo-11';
 const SITE_FEED='https://buddyboy2007.github.io/chess-arena-play/data/tournaments.json';
 const STEP=10000, FETCH=30000;
 const esc=text=>String(text).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let data=null, shown={}, fetchedAt=0, timer=null, host=null, lookup=()=>null, assetOf=p=>'./assets/'+p;
+let opts={}, data=null, shown={}, fetchedAt=0, timer=null, host=null, lookup=()=>null, assetOf=p=>'./assets/'+p;
 
 async function load() {
   fetchedAt=Date.now();
@@ -27,6 +27,14 @@ function position(t) {
   return {game,last,count};
 }
 function name(id) { return lookup(id)?.name||id; }
+function side(t,id,color) {
+  const p=lookup(id);
+  if (!p) return '<div class="lt-side"><strong>'+esc(id)+'</strong></div>';
+  const attrs=p.attrs||{}, meters=opts.meters?opts.meters(p.style).map(({key,label,value})=>{const n=Math.round(attrs[key]??value);return '<span class="lt-stat"><em>'+esc(label)+'</em><i><b style="width:'+n+'%"></b></i><u>'+n+'</u></span>';}).join(''):'';
+  const elo=Math.round(opts.rating?.(p)??p.start??1200), row=t.standings[id]||{w:0,d:0,l:0,pts:0};
+  return '<div class="lt-side"><div class="lt-chip">'+(opts.avatar?opts.avatar(p,'big'):'')+'</div><strong>'+esc(p.name)+'</strong><span class="lt-sub">'+color+' · '+esc(p.style||'Balanced')+'</span>'+
+    '<span class="lt-sub">'+elo+' Elo'+(opts.tier?' · '+esc(opts.tier(elo)):'')+'</span><span class="lt-rec">'+row.w+'W – '+row.l+'L – '+row.d+'D</span><div class="lt-stats">'+meters+'</div></div>';
+}
 function boardHTML(game,last) {
   let out='';
   game.board().forEach((row,r)=>row.forEach((piece,c)=>{
@@ -38,8 +46,7 @@ function boardHTML(game,last) {
 function card(t) {
   const standings=Object.entries(t.standings).sort((a,b)=>b[1].pts-a[1].pts).slice(0,3);
   return '<article class="card lt-card" data-lt="'+esc(t.id)+'"><header><h3>'+esc(t.name)+'</h3><span class="lt-live"><b></b>LIVE · 24/7</span></header>'+
-    '<div class="lt-players"><span class="lt-w"></span><em>vs</em><span class="lt-b"></span></div>'+
-    '<div class="lt-board" role="img" aria-label="Live board for '+esc(t.name)+'"></div>'+
+    '<div class="lt-stage"><div class="lt-w"></div><div class="lt-board" role="img" aria-label="Live board for '+esc(t.name)+'"></div><div class="lt-b"></div></div>'+
     '<p class="lt-info"></p>'+
     '<div class="lt-table">'+(standings.length?standings.map(([id,row],i)=>'<span>'+(i+1)+'. '+esc(name(id))+'<b>'+row.pts+' pts</b></span>').join(''):'<span class="muted">Standings appear after the first game.</span>')+'</div></article>';
 }
@@ -50,8 +57,8 @@ function paint() {
     if (!el) continue;
     const {game,last,count}=position(t), total=t.current.moves.length;
     el.querySelector('.lt-board').innerHTML=boardHTML(game,last);
-    el.querySelector('.lt-w').textContent='○ '+name(t.current.white);
-    el.querySelector('.lt-b').textContent='● '+name(t.current.black);
+    const w=el.querySelector('.lt-w'), b=el.querySelector('.lt-b'), key=t.current.white+t.current.black+t.games;
+    if (el.dataset.sides!==key) {el.dataset.sides=key;w.innerHTML=side(t,t.current.white,'White');b.innerHTML=side(t,t.current.black,'Black');}
     el.querySelector('.lt-info').textContent='Move '+Math.ceil(count/2)+(last?' · '+last.san:'')+' · '+t.games+' games played'+(t.current.result&&count>=total?' · '+t.current.result+' '+t.current.reason:'');
   }
 }
@@ -68,7 +75,7 @@ async function tick() {
 }
 // Fills the placeholder on the Tournaments page; safe to call after every render.
 export function mountLiveTournaments(element,options) {
-  host=element;lookup=options.lookup;assetOf=options.asset;
+  host=element;opts=options;lookup=options.lookup;assetOf=options.asset;
   host.innerHTML=data?data.tournaments.map(card).join(''):'<p class="muted">Loading live tournaments…</p>';
   const start=async()=>{
     if (!data) {try {await load();} catch {}}

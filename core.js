@@ -312,7 +312,10 @@ export function ratingStats(state, player, control, pool) {
   const progress = matchingRated.map(game => game.changes[player.id].after);
   const wins = matching.filter(game => scoreOf(game.result, game.white.id === player.id ? 'w' : 'b') === 1).length;
   const draws = matching.filter(game => game.result === '1/2-1/2').length;
-  return {games:matching.length,wins,draws,losses:matching.length-wins-draws,rated:progress.length,
+  // The shared 24/7 record (from the repository's live-matches.json) counts toward the ranked twins everywhere.
+  const rec = player.rankedOf ? state.liveRecords?.[player.id] : null;
+  const extra = rec ? {g:rec.games||0, w:rec.wins||0, d:rec.draws||0, l:rec.losses||0} : {g:0,w:0,d:0,l:0};
+  return {games:matching.length+extra.g,wins:wins+extra.w,draws:draws+extra.d,losses:matching.length-wins-draws+extra.l,rated:progress.length,
     rating:progress.at(-1) ?? live?.elo ?? player.start, peak:Math.max(player.start,live?.elo ?? 0,...progress),progress};
 }
 export function recordGame(state, game, result, reason, now = Date.now()) {

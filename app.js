@@ -1,14 +1,14 @@
 import { Chess, DEFAULT_POSITION, colors, styles, presets, uid, loadGame, initialState, appendMove, remaining, pauseGame,
-  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, tier, poolFor} from './core.js?v=elo-9';
+  terminal, starterPlayers, withRandomFrames, claimable, timeoutResult, recordGame, pgnFor, roundRobin, opposite, ratingStats, tier, poolFor} from './core.js?v=elo-11';
 import { evaluate, chooseMove, gradeMove } from './engine.js';
 import { fmt, esc, asset, avatar, flag, countryName, countryCodes, option, controlOptions, playerOptions, empty, btn, iconBtn, clockText,
   shell, matchPage, homePage, playersPage, profilePage, creatorForm, creatorPage, rankingsPage, countriesPage, historyPage, tournamentsPage, settingsPage, watchRoomView, liveCardHtml, followPanelHtml } from './views.js?v=live-37';
-import { newGame } from './core.js?v=elo-9';
+import { newGame } from './core.js?v=elo-11';
 import {boardPalettes,applyForestRelease} from './board-theme.js?v=forest-3';
 import { armBoardAudio, playBoardSound } from './board-audio.js?v=live-5';
 import {createWatchRoom} from './watch.js?v=live-14';
 import {attributesForStyle,styleMeters} from './playstyles.js?v=styles-2';
-import {mountLiveTournaments} from './tournaments-live.js?v=tour-1';
+import {mountLiveTournaments} from './tournaments-live.js?v=tour-2';
 import {storeImage, externalize, imageData, inlineImages} from './images.js?v=img-1';
 import {canPublish, communityPlayers, makePublishKey, publishCharacter, unpublishCharacter} from './community.js?v=rank-1';
 
@@ -188,7 +188,7 @@ function render() {
   root.querySelectorAll('canvas[data-points]').forEach(graph);
   if (page==='arena') renderWatchRoom();
   const liveTours=root.querySelector('#live-tours');
-  if (liveTours) mountLiveTournaments(liveTours,{lookup:playerById,asset});
+  if (liveTours) mountLiveTournaments(liveTours,{lookup:playerById,asset,avatar,meters:styleMeters,tier,rating:p=>state.liveRatings?.[p.id]?.elo??ratingStats(state,p,null,null).rating});
   const creator = root.querySelector('form[data-form=player]');
   if (creator && !creator.elements.color.dataset.initialized) {
     creator.elements.color.value = randomColor();
@@ -291,7 +291,7 @@ function renderWatchRoom() {
     return;
   }
   watchPaint=Date.now();
-  if (watchRoom?.matches.ratings) state.liveRatings=watchRoom.matches.ratings;
+  syncLive();
   const area=root.querySelector('#watch-room');
   if (!area || !watchRoom) return;
   const activeTab=area.contains(document.activeElement)?document.activeElement.dataset.index:null;
@@ -1320,7 +1320,12 @@ window.addEventListener('pagehide',()=>{
   }
 });
 state.autoMain=autoMain;
-watchRoom=createWatchRoom(playerById,renderWatchRoom);
+const syncLive=()=>{
+  if (!watchRoom) return;
+  if (watchRoom.matches.ratings) state.liveRatings=watchRoom.matches.ratings;
+  if (watchRoom.matches.records) state.liveRecords=watchRoom.matches.records;
+};
+watchRoom=createWatchRoom(playerById,()=>{syncLive();renderWatchRoom();if (/^(rankings|players|home|countries)/.test(route)) render();});
 render();
 setInterval(()=>{if (route==='arena'&&!document.hidden) watchRoom.tick();},5000);
 refreshCommunity();
